@@ -1,6 +1,24 @@
 'use strict';
 // ===== Domain Breaker :: util.js — math, RNG, storage helpers =====
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
+// Build stamp (tools/build.js prepends BUILD_INFO to the bundle; dev.html has none)
+const BUILD = (typeof BUILD_INFO !== 'undefined') ? BUILD_INFO : { commit: 'dev', date: '' };
+// Single source of truth for the page shell: used by tools/build.js AND the in-game Download button,
+// so the downloaded copy is byte-identical to the hosted one.
+const PAGE = {
+  head: '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Domain Breaker</title>\n'
+    + '<meta name="description" content="Domain Breaker: a retro first-person sorcery combat game. 30 sorcerers, domain clashes, five modes. Runs in the browser, works offline.">\n'
+    + '<meta name="theme-color" content="#0a0410">\n<meta property="og:title" content="Domain Breaker">\n<meta property="og:description" content="Retro first-person sorcery combat in your browser.">\n'
+    + '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%230a0410%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27none%27 stroke=%27%23c9a0ff%27 stroke-width=%272%27/%3E%3Cpath d=%27M3 13L13 3%27 stroke=%27%23ff3050%27 stroke-width=%272%27/%3E%3C/svg%3E">\n',
+  boot: '<div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div>'
+    + '<div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div>'
+    + '<noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>\n',
+  html(css, js) {
+    const SC = 'scr' + 'ipt';
+    return '<!DOCTYPE html>\n<html lang="en">\n<head>\n' + this.head + '<style id="db-style">' + css + '</style>\n</head>\n<body>\n' + this.boot
+      + '<' + SC + ' id="db-src">' + js + '</' + SC + '>\n</body>\n</html>\n';
+  },
+};
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -65,14 +83,18 @@ const pack = (r, g, b, a = 255) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
 const packHex = (h, a = 255) => { const [r, g, b] = hexToRgb(h); return pack(r, g, b, a); };
 
 const Store = {
-  key: 'domainBreaker.save.v1',
+  key: 'domainBreaker.save.v1', ok: true, mem: null, // ok=false when the host page blocks storage (some sandboxed embeds)
+  probe() { try { const k = '__db_probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); this.ok = true; } catch (e) { this.ok = false; } return this.ok; },
   load() {
-    try { const s = localStorage.getItem(this.key); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+    if (!this.ok) return this.mem ? JSON.parse(this.mem) : null;
+    try { const s = localStorage.getItem(this.key); return s ? JSON.parse(s) : null; } catch (e) { this.ok = false; return null; }
   },
   save(data) {
-    try { localStorage.setItem(this.key, JSON.stringify(data)); return true; } catch (e) { return false; }
+    const str = JSON.stringify(data); this.mem = str;
+    if (!this.ok) return false;
+    try { localStorage.setItem(this.key, str); return true; } catch (e) { this.ok = false; return false; }
   },
-  clear() { try { localStorage.removeItem(this.key); } catch (e) { } },
+  clear() { this.mem = null; try { localStorage.removeItem(this.key); } catch (e) { } },
 };
 
 function fmtTime(s) {

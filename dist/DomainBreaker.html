@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Domain Breaker</title>
+<meta name="description" content="Domain Breaker: a retro first-person sorcery combat game. 30 sorcerers, domain clashes, five modes. Runs in the browser, works offline.">
+<meta name="theme-color" content="#0a0410">
+<meta property="og:title" content="Domain Breaker">
+<meta property="og:description" content="Retro first-person sorcery combat in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%230a0410%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27none%27 stroke=%27%23c9a0ff%27 stroke-width=%272%27/%3E%3Cpath d=%27M3 13L13 3%27 stroke=%27%23ff3050%27 stroke-width=%272%27/%3E%3C/svg%3E">
 <style id="db-style">* { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #000; color: #e8e0f0; font-family: "Courier New", Consolas, monospace; overflow: hidden; user-select: none; }
 #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; }
@@ -86,15 +91,53 @@ textarea { width: 100%; background: #0a0610; color: #cfc; border: 1px solid #5a3
 #toasts { position: fixed; top: 12px; right: 12px; z-index: 20; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 .toast { background: rgba(10, 6, 16, 0.92); border: 2px solid; padding: 8px 14px; font-weight: bold; font-size: 14px; transition: opacity 0.6s, transform 0.6s; animation: slidein 0.3s; } .toast.out { opacity: 0; transform: translateX(40px); }
 @keyframes slidein { from { transform: translateX(60px); opacity: 0; } }
+
+#boot { position: fixed; inset: 0; z-index: 50; background: radial-gradient(ellipse at 50% 40%, #1a0828, #000 70%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; transition: opacity 0.45s; font-family: "Courier New", Consolas, monospace; }
+#boot.done { opacity: 0; pointer-events: none; }
+#boot .blogo { display: flex; flex-direction: column; align-items: center; line-height: 0.9; font-weight: 900; }
+#boot .l1 { font-size: clamp(34px, 8vw, 80px); color: #c9a0ff; text-shadow: 0 0 18px #7a3aff, 4px 4px 0 #2a0a4a; letter-spacing: 10px; }
+#boot .l2 { font-size: clamp(34px, 8vw, 80px); color: #ff3050; text-shadow: 0 0 18px #ff0030, 4px 4px 0 #3a0010; letter-spacing: 6px; }
+#boot .bbar { width: min(360px, 70vw); height: 10px; border: 2px solid #5a3a7a; background: #120818; }
+#bootfill { width: 0; height: 100%; background: linear-gradient(90deg, #7a3aff, #ff3050); transition: width 0.15s; }
+#bootmsg { color: #a898b8; font-size: 13px; letter-spacing: 2px; min-height: 1.2em; }
+#boot noscript p { color: #f88; }
+#splash { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 22vh; gap: 10px; background: linear-gradient(transparent 35%, rgba(0, 0, 0, 0.7)); cursor: pointer; transition: opacity 0.35s; }
+#splash.out { opacity: 0; pointer-events: none; }
+#splash .spin { font-size: clamp(16px, 2.4vw, 26px); font-weight: bold; color: #ffd84a; letter-spacing: 3px; text-shadow: 0 0 12px #ff8a00, 2px 2px 0 #000; animation: blink 1.2s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
+.hostbar { justify-content: center; margin-top: 8px; }
+a.btn { text-decoration: none; display: inline-block; }
+.title { animation: titlein 0.8s ease-out; } @keyframes titlein { from { opacity: 0; transform: translateY(12px); } }
+body.presplash .tmenu, body.presplash .tfoot, body.presplash .hostbar { visibility: hidden; }
 </style>
 </head>
 <body>
+<div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
+const BUILD_INFO = {"commit":"7d67e8f","date":"2026-12-14"};
 
 // ---- util.js ----
 'use strict';
 // ===== Domain Breaker :: util.js — math, RNG, storage helpers =====
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
+// Build stamp (tools/build.js prepends BUILD_INFO to the bundle; dev.html has none)
+const BUILD = (typeof BUILD_INFO !== 'undefined') ? BUILD_INFO : { commit: 'dev', date: '' };
+// Single source of truth for the page shell: used by tools/build.js AND the in-game Download button,
+// so the downloaded copy is byte-identical to the hosted one.
+const PAGE = {
+  head: '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Domain Breaker</title>\n'
+    + '<meta name="description" content="Domain Breaker: a retro first-person sorcery combat game. 30 sorcerers, domain clashes, five modes. Runs in the browser, works offline.">\n'
+    + '<meta name="theme-color" content="#0a0410">\n<meta property="og:title" content="Domain Breaker">\n<meta property="og:description" content="Retro first-person sorcery combat in your browser.">\n'
+    + '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%230a0410%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27none%27 stroke=%27%23c9a0ff%27 stroke-width=%272%27/%3E%3Cpath d=%27M3 13L13 3%27 stroke=%27%23ff3050%27 stroke-width=%272%27/%3E%3C/svg%3E">\n',
+  boot: '<div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div>'
+    + '<div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div>'
+    + '<noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>\n',
+  html(css, js) {
+    const SC = 'scr' + 'ipt';
+    return '<!DOCTYPE html>\n<html lang="en">\n<head>\n' + this.head + '<style id="db-style">' + css + '</style>\n</head>\n<body>\n' + this.boot
+      + '<' + SC + ' id="db-src">' + js + '</' + SC + '>\n</body>\n</html>\n';
+  },
+};
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -159,14 +202,18 @@ const pack = (r, g, b, a = 255) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
 const packHex = (h, a = 255) => { const [r, g, b] = hexToRgb(h); return pack(r, g, b, a); };
 
 const Store = {
-  key: 'domainBreaker.save.v1',
+  key: 'domainBreaker.save.v1', ok: true, mem: null, // ok=false when the host page blocks storage (some sandboxed embeds)
+  probe() { try { const k = '__db_probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); this.ok = true; } catch (e) { this.ok = false; } return this.ok; },
   load() {
-    try { const s = localStorage.getItem(this.key); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+    if (!this.ok) return this.mem ? JSON.parse(this.mem) : null;
+    try { const s = localStorage.getItem(this.key); return s ? JSON.parse(s) : null; } catch (e) { this.ok = false; return null; }
   },
   save(data) {
-    try { localStorage.setItem(this.key, JSON.stringify(data)); return true; } catch (e) { return false; }
+    const str = JSON.stringify(data); this.mem = str;
+    if (!this.ok) return false;
+    try { localStorage.setItem(this.key, str); return true; } catch (e) { this.ok = false; return false; }
   },
-  clear() { try { localStorage.removeItem(this.key); } catch (e) { } },
+  clear() { this.mem = null; try { localStorage.removeItem(this.key); } catch (e) { } },
 };
 
 function fmtTime(s) {
@@ -219,7 +266,7 @@ const DEFAULT_KEYS = {
 const DEFAULT_SETTINGS = {
   preset: 'medium', renderW: 426, floorTex: true, particles: 0.7, lighting: true, sky: true, fpsCap: 60,
   fov: 70, sens: 1.0, keyTurn: 2.6, master: 0.8, sfx: 0.85, music: 0.45, shake: 1.0, showFps: false,
-  dmgNumbers: true, crosshair: true, minimap: true, difficulty: 'normal', headBob: true, hitstop: true,
+  dmgNumbers: true, crosshair: true, minimap: true, difficulty: 'normal', headBob: true, hitstop: true, autoRes: true,
   keys: null,
 };
 const Settings = {
@@ -246,6 +293,9 @@ const DIFFICULTY = {
 const Input = {
   down: new Set(), pressed: new Set(), released: new Set(), mdx: 0, mdy: 0, locked: false, canvas: null,
   listeners: [], rebinding: null, anyKey: null,
+  // embed support: when the host page blocks pointer lock (e.g. a sandboxed iframe) we fall back to free-mouse look
+  embedded: (() => { try { return window.top !== window; } catch (e) { return true; } })(),
+  lockFailed: false, freeLook: false, mx: 0.5, over: false,
   init(canvas) {
     this.canvas = canvas;
     const onKey = (e, isDown) => {
@@ -269,14 +319,26 @@ const Input = {
       if (this.rebinding && e.target.closest && e.target.closest('.rebind-target')) { e.preventDefault(); const cb = this.rebinding; this.rebinding = null; cb(mcode(e.button)); }
     });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
-    document.addEventListener('mousemove', e => { if (this.locked) { this.mdx += e.movementX || 0; this.mdy += e.movementY || 0; } });
+    document.addEventListener('mousemove', e => {
+      if (this.locked) { this.mdx += e.movementX || 0; this.mdy += e.movementY || 0; return; }
+      const r = canvas.getBoundingClientRect(); this.mx = clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1); this.over = e.clientY >= r.top && e.clientY <= r.bottom;
+      if (this.freeLook && Game.active && !Game.paused && !Game.uiOpen) this.mdx += clamp(e.movementX || 0, -60, 60);
+    });
+    document.addEventListener('mouseleave', () => { this.over = false; });
+    document.addEventListener('pointerlockerror', () => { if (!this.lockFailed) { this.lockFailed = true; this.freeLook = true; if (typeof UI !== 'undefined' && UI.lockBlocked) UI.lockBlocked(); } });
+    // losing focus (clicking outside an embed, alt-tab) pauses the run so keys can't get stuck
+    window.addEventListener('blur', () => { this.down.clear(); if (Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true); });
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
       if (was && !this.locked && Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true);
     });
   },
-  lock() { try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } },
+  lock() {
+    try { window.focus(); } catch (e) { }
+    if (this.lockFailed || !this.canvas.requestPointerLock) { this.lockFailed = true; this.freeLook = true; return; }
+    try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { if (!this.lockFailed) { this.lockFailed = true; this.freeLook = true; if (typeof UI !== 'undefined' && UI.lockBlocked) UI.lockBlocked(); } }); } catch (e) { this.lockFailed = true; this.freeLook = true; }
+  },
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
   is(action) { const ks = Settings.s.keys[action]; for (let i = 0; i < ks.length; i++) if (this.down.has(ks[i])) return true; return false; },
   hit(action) { const ks = Settings.s.keys[action]; for (let i = 0; i < ks.length; i++) if (this.pressed.has(ks[i])) return true; return false; },
@@ -3312,7 +3374,7 @@ const Render = {
   W: 426, H: 240, canvas: null, ctx: null, img: null, buf: null, zbuf: null, S: 1, horizon: 120, cam: null, skyCol: null, stats: { sprites: 0, parts: 0 },
   init(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false }); this.resize(); },
   resize() {
-    const s = Settings.s; const W = Math.round(s.renderW), H = Math.round(W * 9 / 16);
+    const s = Settings.s; const W = Math.max(160, Math.round(s.renderW * (s.autoRes && typeof Main !== 'undefined' ? Main.resScale : 1) / 2) * 2), H = Math.round(W * 9 / 16);
     if (W === this.W && H === this.H && this.img) return;
     this.W = W; this.H = H; this.canvas.width = W; this.canvas.height = H;
     this.img = this.ctx.createImageData(W, H); this.buf = new Uint32Array(this.img.data.buffer); this.zbuf = new Float32Array(W);
@@ -3361,6 +3423,12 @@ const Render = {
     const dcx = D ? D.x : 0, dcy = D ? D.y : 0, dR = D ? D.r * (D.active ? D.openT : 1) : 0;
     const [e1r, e1g, e1b] = env ? hexToRgb(env.color) : [0, 0, 0]; const [e2r, e2g, e2b] = env ? hexToRgb(env.color2) : [0, 0, 0];
     const tm = G.time;
+    // domain floor rings: precompute colour by squared distance (avoids sqrt+sin per pixel — big win on slow CPUs)
+    let ringR = null, ringG = null, ringB = null; const RQ = 16;
+    if (env && envK > 0.5) {
+      const n = Math.ceil(dR * dR * RQ) + 2; ringR = this.ringR && this.ringR.length >= n ? this.ringR : (this.ringR = new Float32Array(n + 64)); ringG = this.ringG && this.ringG.length >= n ? this.ringG : (this.ringG = new Float32Array(n + 64)); ringB = this.ringB && this.ringB.length >= n ? this.ringB : (this.ringB = new Float32Array(n + 64));
+      for (let i = 0; i < n; i++) { const dd = Math.sqrt(i / RQ); const ring = (Math.sin(dd * 3 - tm * 2) + 1) * 0.5; const k2 = ring * ring * ring * 0.6; ringR[i] = e2r + (e1r - e2r) * k2; ringG[i] = e2g + (e1g - e2g) * k2; ringB[i] = e2b + (e1b - e2b) * k2; }
+    }
     for (let y = 0; y < H; y++) {
       const isFloor = y > hor; const pr = isFloor ? y - hor : hor - y;
       if (pr === 0) { for (let x = 0; x < W; x++) buf[y * W + x] = fogPack; continue; }
@@ -3382,10 +3450,10 @@ const Render = {
         if (cxi >= 0 && cyi >= 0 && cxi < m.w && cyi < m.h) {
           let tex = isFloor ? baseFloor : ceilTex; let hz = 0;
           if (isFloor) { hz = m.floor[cyi * m.w + cxi]; if (hz) tex = FLOORTEX[HAZARD_INFO[hz].tex]; }
-          if (env && envK > 0.5 && (fx - dcx) * (fx - dcx) + (fy - dcy) * (fy - dcy) < dR * dR) {
+          const ddx2 = fx - dcx, ddy2 = fy - dcy, d2 = ddx2 * ddx2 + ddy2 * ddy2;
+          if (ringR && d2 < dR * dR) {
             // domain floor: glowing rings from domain centre
-            const dd = Math.hypot(fx - dcx, fy - dcy); const ring = (Math.sin(dd * 3 - tm * 2) + 1) * 0.5; const k2 = ring * ring * ring;
-            const rr = e2r + (e1r - e2r) * k2 * 0.6, gg = e2g + (e1g - e2g) * k2 * 0.6, bb2 = e2b + (e1b - e2b) * k2 * 0.6;
+            const ri = (d2 * RQ) | 0; const rr = ringR[ri], gg = ringG[ri], bb2 = ringB[ri];
             col = ((255 << 24) | ((bb2 * b + fb * ib) << 16) | ((gg * b + fg * ib) << 8) | (rr * b + fr * ib)) >>> 0;
           } else if (!tex) col = fogPack;
           else {
@@ -3507,11 +3575,13 @@ const Render = {
     const ghost = a.data.invis > 0 ? 0.5 : 0;
     const it = 1 - tint;
     const fx0 = Math.max(0, x0), fx1 = Math.min(W, x1), fy0 = Math.max(0, y0), fy1 = Math.min(H, y1);
+    const txStep = tw / ((x1 - x0) || 1), tyStep = th / ((y1 - y0) || 1), ty0 = (fy0 - y0) * tyStep;
     for (let x = fx0; x < fx1; x++) {
       if (P.d >= zb[x]) continue;
-      const tx = Math.floor((x - x0) / (x1 - x0) * tw); if (tx < 0 || tx >= tw) continue;
-      for (let y = fy0; y < fy1; y++) {
-        const ty = Math.floor((y - y0) / (y1 - y0) * th);
+      const tx = ((x - x0) * txStep) | 0; if (tx < 0 || tx >= tw) continue;
+      let tyf = ty0;
+      for (let y = fy0; y < fy1; y++, tyf += tyStep) {
+        const ty = tyf | 0; if (ty >= th) break;
         const c = td[ty * tw + tx]; if ((c >>> 24) === 0) continue;
         if (ghost && (x + y) & 1) continue;
         let r = c & 255, g = (c >> 8) & 255, bl = (c >> 16) & 255;
@@ -3637,6 +3707,10 @@ const HUD = {
     if (label) this.text(label, x + 4, y + h - 3, '#fff', Math.min(13, h - 1));
   },
   draw(dt) {
+    // the HUD keeps 960x540 logical coordinates; on the Low preset its backing canvas is 640x360 (cheaper text/fill on slow CPUs)
+    const want = Settings.s.preset === 'low' ? 640 : 960;
+    if (this.canvas.width !== want) { this.canvas.width = want; this.canvas.height = want * 9 / 16; }
+    this.ctx.setTransform(want / this.W, 0, 0, want / this.W, 0, 0);
     const c = this.ctx, G = Game, p = G.player; const W = this.W, H = this.H; c.clearRect(0, 0, W, H);
     if (!p || Game.demo) return;
     if (!p.dead && Game.active) drawHands(c, W, H, p);
@@ -3741,7 +3815,7 @@ const HUD = {
     if (Settings.s.showFps) {
       const f = Main.fps; this.text('FPS ' + f.toFixed(0) + '  frame ' + Main.frameMs.toFixed(1) + 'ms', 12, 20, f >= 50 ? '#4f8' : f >= 30 ? '#ff4' : '#f44', 13);
       this.text('res ' + Render.W + 'x' + Render.H + '  actors ' + G.actors.length + '  proj ' + G.projs.length + '  parts ' + G.parts.length + '  spr ' + Render.stats.sprites, 12, 36, '#aaa', 11);
-      this.text('domains ' + G.domains.length + '  zones ' + G.zones.length + '  preset ' + Settings.s.preset, 12, 50, '#aaa', 11);
+      this.text('domains ' + G.domains.length + '  zones ' + G.zones.length + '  preset ' + Settings.s.preset + '  res ' + Render.W + 'x' + Render.H + (Settings.s.autoRes ? ' (auto ' + Math.round(Main.resScale * 100) + '%)' : '') + '  v' + VERSION + ' ' + BUILD.commit, 12, 50, '#aaa', 11);
     }
     if (G.training.on) this.text('TRAINING — [' + keyName(Settings.s.keys.panel[0]) + '] options', 12, Settings.s.showFps ? 66 : 20, '#9cf', 12);
   },
@@ -4145,7 +4219,41 @@ const UI = {
     this.root.addEventListener('click', e => { if (e.target.closest('button')) { Audio.init(); Audio.play('menu', 1, 0.5); } });
     window.addEventListener('keydown', e => { if (e.code === 'Escape' && !Game.active && this.stack.length > 1 && !Input.rebinding) this.back(); });
     this.title();
+    this.splash();
     this.flushToasts();
+  },
+  // ------------------------------------------------------------------ hosting / embedding helpers
+  standaloneUrl() { return location.href.split('#')[0]; },
+  splash() {
+    const sp = el('div', { id: 'splash' },
+      el('div', { class: 'spin' }, 'CLICK OR PRESS ANY KEY TO START'),
+      el('div', { class: 'small' }, 'Best with keyboard & mouse · v' + VERSION + (BUILD.commit !== 'dev' ? ' (' + BUILD.commit + ')' : '')));
+    const go = e => {
+      if (e && e.type === 'keydown' && (e.ctrlKey || e.metaKey || e.altKey)) return;
+      window.removeEventListener('keydown', go, true); sp.removeEventListener('pointerdown', go);
+      Audio.init(); Audio.resume(); try { window.focus(); } catch (er) { } Music.play('menu');
+      sp.classList.add('out'); document.body.classList.remove('presplash'); setTimeout(() => sp.remove(), 400);
+      if (!Store.ok) this.toastNow('Saving is blocked on this page — progress lasts this session only. Use "Open full game" to keep progress.', '#fb4');
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+    };
+    sp.addEventListener('pointerdown', go); window.addEventListener('keydown', go, true);
+    document.body.classList.add('presplash'); document.body.append(sp);
+  },
+  fullscreen() {
+    const d = document;
+    if (d.fullscreenElement) { d.exitFullscreen && d.exitFullscreen(); return; }
+    const r = d.documentElement.requestFullscreen ? d.documentElement.requestFullscreen() : null;
+    const fail = () => this.toastNow(Input.embedded ? 'Fullscreen is blocked by the host page — use "Open full game ↗".' : 'Fullscreen is not available here.', '#fb4');
+    if (r && r.catch) r.catch(fail); else if (!r) fail();
+  },
+  hostBar() {
+    const row = el('div', { class: 'row hostbar' }, this.btn('⛶ Fullscreen', () => this.fullscreen(), 'small'));
+    if (Input.embedded) row.append(el('a', { class: 'btn small primary', href: this.standaloneUrl(), target: '_blank', rel: 'noopener' }, 'Open full game ↗'));
+    return row;
+  },
+  lockBlocked() {
+    this.toastNow('This page blocks mouse capture: move the mouse to look (screen edges keep turning) or use ←/→. For the best controls use "Open full game ↗".', '#fb4');
+    const h = document.getElementById('clickhint'); if (h) h.textContent = 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause';
   },
   // ------------------------------------------------------------------ helpers
   show(build, push = true) { if (push) this.stack.push(build); else this.stack[this.stack.length - 1] = build; this.root.innerHTML = ''; this.root.className = 'menu'; const s = build(); this.root.append(s); this.root.scrollTop = 0; },
@@ -4194,7 +4302,8 @@ const UI = {
         ),
         el('div', { class: 'tfoot' },
           el('span', {}, 'Account Lv ' + lvl), el('div', { class: 'xpbar' }, el('div', { style: 'width:' + Math.round(Progress.levelProgress() * 100) + '%' })),
-          el('span', {}, Progress.unlockedList().length + '/30 sorcerers'), el('span', {}, 'Next: Chapter ' + nextCh), el('span', { class: 'ver' }, 'v' + VERSION)),
+          el('span', {}, Progress.unlockedList().length + '/30 sorcerers'), el('span', {}, 'Next: Chapter ' + nextCh), el('span', { class: 'ver', title: 'Build ' + BUILD.commit + (BUILD.date ? ' · ' + BUILD.date : '') }, 'v' + VERSION + (BUILD.commit !== 'dev' ? ' · ' + BUILD.commit : ''))),
+        this.hostBar(),
       );
       return wrap;
     }, true);
@@ -4327,7 +4436,7 @@ const UI = {
   // ------------------------------------------------------------------ in-game transitions
   enterGame() {
     Game.demo = false; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame';
-    this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, 'Click to capture the mouse  ·  ESC to pause'));
+    this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, Input.freeLook ? 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause' : 'Click to capture the mouse  ·  ESC to pause'));
     Input.lock();
   },
   showPause() {
@@ -4337,7 +4446,7 @@ const UI = {
     const restart = () => { G.paused = false; const m = G.mode; const id = p.kit.id; G.active = false; G.over = true;
       if (m.id === 'campaign') this.startCampaign(m.chapter, id); else if (m.id === 'survival') Modes.start(SurvivalMode(), id, m.opts); else if (m.id === 'bossrush') Modes.start(BossRushMode(m.list), id); else if (m.id === 'duel') Modes.start(DuelMode(m.oppId, m.aiDiff), id, { diff: 'normal' }); else Modes.start(TrainingMode(), id); };
     this.stack = [() => el('div', { class: 'panel pause' }, el('h2', {}, 'PAUSED'), el('div', { class: 'small' }, (G.mode.id === 'campaign' ? 'Chapter ' + G.mode.chapter + ': ' + G.mode.L.name : G.mode.id.toUpperCase()) + ' · ' + p.kit.name + ' · ' + fmtTime(G.run.time)),
-      el('div', { class: 'col' }, this.btn('Resume', () => G.pause(false), 'big primary'), this.btn('Restart', restart), this.btn('Settings', () => this.settings()), this.btn('How to Play', () => this.howTo()), this.btn('Quit to Menu', quitTo)),
+      el('div', { class: 'col' }, this.btn('Resume', () => G.pause(false), 'big primary'), this.btn('Restart', restart), this.btn('Settings', () => this.settings()), this.btn('How to Play', () => this.howTo()), this.btn('Quit to Menu', quitTo), this.hostBar()),
       el('h3', {}, 'Moveset — ' + p.kit.name), moves)];
     this.show(this.stack[0], false);
   },
@@ -4388,7 +4497,7 @@ const UI = {
       const pr = el('div', { class: 'row' }, el('b', {}, 'Preset: ')); for (const k of ['low', 'medium', 'high']) pr.append(this.btn(k.toUpperCase(), () => { Settings.applyPreset(k); this.saveSettings(); rerender(); }, 'small' + (s.preset === k ? ' on' : '')));
       const fps = el('div', { class: 'row' }, el('b', {}, 'Frame limit: ')); for (const v of [30, 60, 144]) fps.append(this.btn(v + ' FPS', () => { s.fpsCap = v; this.saveSettings(); rerender(); }, 'small' + (s.fpsCap === v ? ' on' : '')));
       body.append(el('h3', {}, 'Graphics'), pr, el('p', { class: 'hint' }, 'LOW is recommended for Chromebooks and older laptops.'), slider('Render width', 'renderW', 240, 800, 2, v => v + 'px (' + Math.round(v * 9 / 16) + 'p)'), slider('Field of view', 'fov', 55, 100, 1, v => v + '°'), slider('Particles', 'particles', 0, 1, 0.05, v => Math.round(v * 100) + '%'), fps,
-        check('Textured floors', 'floorTex'), check('Dynamic lighting', 'lighting'), check('Sky panoramas', 'sky'), check('Show FPS / diagnostics', 'showFps'),
+        check('Automatic resolution scaling (recommended)', 'autoRes'), check('Textured floors', 'floorTex'), check('Dynamic lighting', 'lighting'), check('Sky panoramas', 'sky'), check('Show FPS / diagnostics', 'showFps'),
         el('h3', {}, 'Feedback'), slider('Screen shake', 'shake', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'), check('Head bob', 'headBob'), check('Hit-stop', 'hitstop'), check('Damage numbers', 'dmgNumbers'), check('Crosshair', 'crosshair'), check('Minimap', 'minimap'),
         el('h3', {}, 'Audio'), slider('Master volume', 'master', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Effects', 'sfx', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Music', 'music', 0, 1, 0.05, v => Math.round(v * 100) + '%'),
         el('h3', {}, 'Controls'), slider('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), slider('Keyboard turn speed', 'keyTurn', 1, 5, 0.1, v => v.toFixed(1)));
@@ -4454,8 +4563,7 @@ const UI = {
   buildOffline() {
     const src = document.getElementById('db-src'), sty = document.getElementById('db-style');
     if (!src || !sty) return null;
-    const SC = 'scr' + 'ipt';
-    return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Domain Breaker</title>\n<style id="db-style">' + sty.textContent + '</style>\n</head>\n<body>\n<' + SC + ' id="db-src">' + src.textContent + '</' + SC + '>\n</body>\n</html>\n';
+    return PAGE.html(sty.textContent, src.textContent);
   },
   download() {
     const html = this.buildOffline();
@@ -4478,22 +4586,39 @@ function alertBox(msg) { UI.toastNow(msg, '#fff'); }
 // ---- main.js ----
 // ===== main.js — boot, game loop, player controller and per-actor simulation =====
 const Main = {
-  fps: 60, frameMs: 16, last: 0, fpsAcc: 0, fpsN: 0, ready: false, seenT: 0, errors: [],
+  fps: 60, frameMs: 16, last: 0, resScale: 1, perfT: 0, goodT: 0, fpsAcc: 0, fpsN: 0, ready: false, seenT: 0, errors: [],
   init() {
-    Progress.load();
+    // staged boot so the loading screen can paint between generation steps (matters on slow Chromebooks)
+    window.addEventListener('error', e => { Main.errors.push(String(e.message)); });
+    Store.probe(); Progress.load();
     Settings.init(Progress.d.settings);
     if (!Progress.d.settings) { Settings.applyPreset(Main.guessPreset()); }
-    genTextures(); genSkies(); genSprites();
-    for (const ch of CHARACTERS) genCharacterSprites(ch);
-    const sv = ENEMIES.sovereign; SPR.sovereign = { frames: makeFrames(48, 64, humanoidDraw(sv.vis), { cast: 1, block: 1 }), scale: 1.6, fly: 0, blood: '#5a2a8a' };
-    UI.init();
-    this.ready = true; this.last = performance.now();
-    window.addEventListener('error', e => { Main.errors.push(String(e.message)); });
-    requestAnimationFrame(t => this.loop(t));
+    const steps = [['Carving walls…', () => genTextures()], ['Painting skies…', () => genSkies()], ['Summoning curses…', () => genSprites()]];
+    for (let i = 0; i < CHARACTERS.length; i += 5) steps.push(['Awakening sorcerers… ' + Math.min(30, i + 5) + '/30', () => { for (const ch of CHARACTERS.slice(i, i + 5)) genCharacterSprites(ch); }]);
+    steps.push(['Raising the throne…', () => { const sv = ENEMIES.sovereign; SPR.sovereign = { frames: makeFrames(48, 64, humanoidDraw(sv.vis), { cast: 1, block: 1 }), scale: 1.6, fly: 0, blood: '#5a2a8a' }; }]);
+    steps.push(['Opening the gate…', () => UI.init()]);
+    let i = 0; const fill = document.getElementById('bootfill'), msg = document.getElementById('bootmsg');
+    const next = () => {
+      if (i >= steps.length) { this.ready = true; this.last = performance.now(); const b = document.getElementById('boot'); if (b) { b.classList.add('done'); setTimeout(() => b.remove(), 500); } requestAnimationFrame(t => this.loop(t)); return; }
+      const [label, fn] = steps[i++]; if (msg) msg.textContent = label;
+      try { fn(); } catch (e) { console.error(e); Main.errors.push(String(e && e.stack || e)); if (msg) msg.textContent = 'Failed to start: ' + e.message; return; }
+      if (fill) fill.style.width = Math.round(i / steps.length * 100) + '%';
+      setTimeout(next, 0);
+    };
+    setTimeout(next, 0);
+  },
+  // dynamic resolution: drop internal resolution when the machine can't hold the frame cap, recover when it can
+  adaptRes(dt) {
+    const s = Settings.s; if (!s.autoRes || !Game.active || Game.paused || document.hidden || dt >= 0.1) { this.perfT = 0; return; }
+    const cap = s.fpsCap || 60; this.perfT += dt;
+    if (this.perfT < 2) return; this.perfT = 0;
+    if (this.fps < cap * 0.82 && this.resScale > 0.55) { this.resScale = Math.max(0.55, +(this.resScale - 0.1).toFixed(2)); this.goodT = 0; }
+    else if (this.fps >= cap * 0.95) { this.goodT += 2; if (this.goodT >= 8 && this.resScale < 1) { this.resScale = Math.min(1, +(this.resScale + 0.1).toFixed(2)); this.goodT = 0; } }
+    else this.goodT = 0;
   },
   guessPreset() {
     const cores = navigator.hardwareConcurrency || 4; const mem = navigator.deviceMemory || 4;
-    if (cores <= 2 || mem <= 2) return 'low'; if (cores >= 8 && mem >= 8) return 'high'; return 'medium';
+    if (/CrOS/.test(navigator.userAgent) || cores <= 2 || mem <= 2) return 'low'; if (cores >= 8 && mem >= 8) return 'high'; return 'medium';
   },
   loop(now) {
     requestAnimationFrame(t => this.loop(t));
@@ -4506,6 +4631,7 @@ const Main = {
     Input.endFrame();
     this.frameMs = lerp(this.frameMs, performance.now() - t0, 0.1);
     this.fpsAcc += dt; this.fpsN++; if (this.fpsAcc >= 0.5) { this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; }
+    this.adaptRes(dt);
   },
   frame(dt) {
     const G = Game;
@@ -4565,6 +4691,7 @@ const Main = {
     const G = Game, s = Settings.s, k = p.k;
     // look
     p.a = normAng(p.a + Input.mdx * 0.0022 * s.sens + ((Input.is('turnR') ? 1 : 0) - (Input.is('turnL') ? 1 : 0)) * s.keyTurn * dt);
+    if (Input.freeLook && !Input.locked && Input.over) { const e = Input.mx < 0.1 ? -(0.1 - Input.mx) / 0.1 : Input.mx > 0.9 ? (Input.mx - 0.9) / 0.1 : 0; p.a = normAng(p.a + e * s.keyTurn * 1.2 * dt); } // edge-turn when the mouse can't be captured
     // movement intent
     let f = (Input.is('forward') ? 1 : 0) - (Input.is('back') ? 1 : 0), st = (Input.is('right') ? 1 : 0) - (Input.is('left') ? 1 : 0);
     if (p.st.confuse) { f = -f; st = -st; }

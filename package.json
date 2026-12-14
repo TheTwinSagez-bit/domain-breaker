@@ -1,12 +1,19 @@
 {
   "name": "domain-breaker",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Retro first-person supernatural sorcery combat game (single-file HTML5).",
   "license": "MIT",
   "scripts": {
     "build": "node tools/build.js",
-    "test": "node tools/build.js && node tests/smoke.js && node tests/campaign.js && node tests/download.js && node tests/save.js && node tests/input.js",
+    "site": "node tools/build.js && node tools/site.js",
+    "test": "bash tests/run-all.sh",
     "docs:characters": "node tools/gen-characters-md.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

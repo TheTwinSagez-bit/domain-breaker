@@ -1,0 +1,59 @@
+# Production deployment: every push to main (i.e. every approved, merged pull request) is rebuilt,
+# tested and published to GitHub Pages. A failing test blocks the deployment.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install test tooling (Playwright + Chromium)
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Build single-file game
+        run: node tools/build.js
+      - name: Assemble site
+        run: node tools/site.js _site
+      - name: Test (gameplay, campaign, download, saves, input)
+        run: |
+          node tests/smoke.js
+          node tests/campaign.js
+          node tests/download.js
+          node tests/save.js
+          node tests/input.js
+      - name: Test the assembled site over HTTP, standalone and embedded (Google Sites-style iframe)
+        run: node tests/embed.js _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build-test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

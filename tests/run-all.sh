@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Builds the game and runs every automated check. Requires Node 18+ and Playwright with Chromium.
+# Builds the game and site and runs every automated check. Requires Node 18+ and Playwright with Chromium.
 set -e
 cd "$(dirname "$0")/.."
 node tools/build.js
+node tools/site.js _site
 node tests/smoke.js
 node tests/campaign.js
 node tests/download.js
 node tests/save.js
 node tests/input.js
+node tests/embed.js _site
 echo "ALL TESTS PASSED"

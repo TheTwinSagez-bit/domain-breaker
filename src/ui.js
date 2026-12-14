@@ -13,7 +13,41 @@ const UI = {
     this.root.addEventListener('click', e => { if (e.target.closest('button')) { Audio.init(); Audio.play('menu', 1, 0.5); } });
     window.addEventListener('keydown', e => { if (e.code === 'Escape' && !Game.active && this.stack.length > 1 && !Input.rebinding) this.back(); });
     this.title();
+    this.splash();
     this.flushToasts();
+  },
+  // ------------------------------------------------------------------ hosting / embedding helpers
+  standaloneUrl() { return location.href.split('#')[0]; },
+  splash() {
+    const sp = el('div', { id: 'splash' },
+      el('div', { class: 'spin' }, 'CLICK OR PRESS ANY KEY TO START'),
+      el('div', { class: 'small' }, 'Best with keyboard & mouse · v' + VERSION + (BUILD.commit !== 'dev' ? ' (' + BUILD.commit + ')' : '')));
+    const go = e => {
+      if (e && e.type === 'keydown' && (e.ctrlKey || e.metaKey || e.altKey)) return;
+      window.removeEventListener('keydown', go, true); sp.removeEventListener('pointerdown', go);
+      Audio.init(); Audio.resume(); try { window.focus(); } catch (er) { } Music.play('menu');
+      sp.classList.add('out'); document.body.classList.remove('presplash'); setTimeout(() => sp.remove(), 400);
+      if (!Store.ok) this.toastNow('Saving is blocked on this page — progress lasts this session only. Use "Open full game" to keep progress.', '#fb4');
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+    };
+    sp.addEventListener('pointerdown', go); window.addEventListener('keydown', go, true);
+    document.body.classList.add('presplash'); document.body.append(sp);
+  },
+  fullscreen() {
+    const d = document;
+    if (d.fullscreenElement) { d.exitFullscreen && d.exitFullscreen(); return; }
+    const r = d.documentElement.requestFullscreen ? d.documentElement.requestFullscreen() : null;
+    const fail = () => this.toastNow(Input.embedded ? 'Fullscreen is blocked by the host page — use "Open full game ↗".' : 'Fullscreen is not available here.', '#fb4');
+    if (r && r.catch) r.catch(fail); else if (!r) fail();
+  },
+  hostBar() {
+    const row = el('div', { class: 'row hostbar' }, this.btn('⛶ Fullscreen', () => this.fullscreen(), 'small'));
+    if (Input.embedded) row.append(el('a', { class: 'btn small primary', href: this.standaloneUrl(), target: '_blank', rel: 'noopener' }, 'Open full game ↗'));
+    return row;
+  },
+  lockBlocked() {
+    this.toastNow('This page blocks mouse capture: move the mouse to look (screen edges keep turning) or use ←/→. For the best controls use "Open full game ↗".', '#fb4');
+    const h = document.getElementById('clickhint'); if (h) h.textContent = 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause';
   },
   // ------------------------------------------------------------------ helpers
   show(build, push = true) { if (push) this.stack.push(build); else this.stack[this.stack.length - 1] = build; this.root.innerHTML = ''; this.root.className = 'menu'; const s = build(); this.root.append(s); this.root.scrollTop = 0; },
@@ -62,7 +96,8 @@ const UI = {
         ),
         el('div', { class: 'tfoot' },
           el('span', {}, 'Account Lv ' + lvl), el('div', { class: 'xpbar' }, el('div', { style: 'width:' + Math.round(Progress.levelProgress() * 100) + '%' })),
-          el('span', {}, Progress.unlockedList().length + '/30 sorcerers'), el('span', {}, 'Next: Chapter ' + nextCh), el('span', { class: 'ver' }, 'v' + VERSION)),
+          el('span', {}, Progress.unlockedList().length + '/30 sorcerers'), el('span', {}, 'Next: Chapter ' + nextCh), el('span', { class: 'ver', title: 'Build ' + BUILD.commit + (BUILD.date ? ' · ' + BUILD.date : '') }, 'v' + VERSION + (BUILD.commit !== 'dev' ? ' · ' + BUILD.commit : ''))),
+        this.hostBar(),
       );
       return wrap;
     }, true);
@@ -195,7 +230,7 @@ const UI = {
   // ------------------------------------------------------------------ in-game transitions
   enterGame() {
     Game.demo = false; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame';
-    this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, 'Click to capture the mouse  ·  ESC to pause'));
+    this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, Input.freeLook ? 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause' : 'Click to capture the mouse  ·  ESC to pause'));
     Input.lock();
   },
   showPause() {
@@ -205,7 +240,7 @@ const UI = {
     const restart = () => { G.paused = false; const m = G.mode; const id = p.kit.id; G.active = false; G.over = true;
       if (m.id === 'campaign') this.startCampaign(m.chapter, id); else if (m.id === 'survival') Modes.start(SurvivalMode(), id, m.opts); else if (m.id === 'bossrush') Modes.start(BossRushMode(m.list), id); else if (m.id === 'duel') Modes.start(DuelMode(m.oppId, m.aiDiff), id, { diff: 'normal' }); else Modes.start(TrainingMode(), id); };
     this.stack = [() => el('div', { class: 'panel pause' }, el('h2', {}, 'PAUSED'), el('div', { class: 'small' }, (G.mode.id === 'campaign' ? 'Chapter ' + G.mode.chapter + ': ' + G.mode.L.name : G.mode.id.toUpperCase()) + ' · ' + p.kit.name + ' · ' + fmtTime(G.run.time)),
-      el('div', { class: 'col' }, this.btn('Resume', () => G.pause(false), 'big primary'), this.btn('Restart', restart), this.btn('Settings', () => this.settings()), this.btn('How to Play', () => this.howTo()), this.btn('Quit to Menu', quitTo)),
+      el('div', { class: 'col' }, this.btn('Resume', () => G.pause(false), 'big primary'), this.btn('Restart', restart), this.btn('Settings', () => this.settings()), this.btn('How to Play', () => this.howTo()), this.btn('Quit to Menu', quitTo), this.hostBar()),
       el('h3', {}, 'Moveset — ' + p.kit.name), moves)];
     this.show(this.stack[0], false);
   },
@@ -256,7 +291,7 @@ const UI = {
       const pr = el('div', { class: 'row' }, el('b', {}, 'Preset: ')); for (const k of ['low', 'medium', 'high']) pr.append(this.btn(k.toUpperCase(), () => { Settings.applyPreset(k); this.saveSettings(); rerender(); }, 'small' + (s.preset === k ? ' on' : '')));
       const fps = el('div', { class: 'row' }, el('b', {}, 'Frame limit: ')); for (const v of [30, 60, 144]) fps.append(this.btn(v + ' FPS', () => { s.fpsCap = v; this.saveSettings(); rerender(); }, 'small' + (s.fpsCap === v ? ' on' : '')));
       body.append(el('h3', {}, 'Graphics'), pr, el('p', { class: 'hint' }, 'LOW is recommended for Chromebooks and older laptops.'), slider('Render width', 'renderW', 240, 800, 2, v => v + 'px (' + Math.round(v * 9 / 16) + 'p)'), slider('Field of view', 'fov', 55, 100, 1, v => v + '°'), slider('Particles', 'particles', 0, 1, 0.05, v => Math.round(v * 100) + '%'), fps,
-        check('Textured floors', 'floorTex'), check('Dynamic lighting', 'lighting'), check('Sky panoramas', 'sky'), check('Show FPS / diagnostics', 'showFps'),
+        check('Automatic resolution scaling (recommended)', 'autoRes'), check('Textured floors', 'floorTex'), check('Dynamic lighting', 'lighting'), check('Sky panoramas', 'sky'), check('Show FPS / diagnostics', 'showFps'),
         el('h3', {}, 'Feedback'), slider('Screen shake', 'shake', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'), check('Head bob', 'headBob'), check('Hit-stop', 'hitstop'), check('Damage numbers', 'dmgNumbers'), check('Crosshair', 'crosshair'), check('Minimap', 'minimap'),
         el('h3', {}, 'Audio'), slider('Master volume', 'master', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Effects', 'sfx', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Music', 'music', 0, 1, 0.05, v => Math.round(v * 100) + '%'),
         el('h3', {}, 'Controls'), slider('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), slider('Keyboard turn speed', 'keyTurn', 1, 5, 0.1, v => v.toFixed(1)));
@@ -322,8 +357,7 @@ const UI = {
   buildOffline() {
     const src = document.getElementById('db-src'), sty = document.getElementById('db-style');
     if (!src || !sty) return null;
-    const SC = 'scr' + 'ipt';
-    return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Domain Breaker</title>\n<style id="db-style">' + sty.textContent + '</style>\n</head>\n<body>\n<' + SC + ' id="db-src">' + src.textContent + '</' + SC + '>\n</body>\n</html>\n';
+    return PAGE.html(sty.textContent, src.textContent);
   },
   download() {
     const html = this.buildOffline();

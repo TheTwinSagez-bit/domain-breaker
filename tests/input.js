@@ -2,8 +2,9 @@
 const { chromium } = require('playwright'); const path = require('path');
 (async () => {
   const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 1366, height: 768 } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
-  await pg.goto('file://' + path.join(__dirname, '..', 'index.html')); await pg.waitForTimeout(700);
+  await pg.goto('file://' + path.join(__dirname, '..', 'index.html')); await pg.waitForFunction(() => typeof Main !== 'undefined' && Main.ready, null, { timeout: 60000 });
   await pg.screenshot({ path: process.argv[2] || '/tmp/title768.png' });
+  await pg.click('#splash'); await pg.waitForTimeout(450);
   await pg.click('text=Training'); await pg.waitForTimeout(200); await pg.click('text=Fight as'); await pg.waitForTimeout(500);
   const s0 = await pg.evaluate(() => ({ x: Game.player.x, y: Game.player.y, active: Game.active, id: Game.player.kit.id }));
   await pg.keyboard.down('KeyW'); await pg.waitForTimeout(700); await pg.keyboard.up('KeyW');

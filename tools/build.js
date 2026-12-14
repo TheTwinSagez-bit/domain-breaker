@@ -4,7 +4,10 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 const ORDER = ['util', 'config', 'audio', 'textures', 'sprites', 'maps', 'world', 'abilities', 'characters', 'enemies', 'domains', 'ai', 'render', 'hud', 'progression', 'modes', 'ui', 'main'];
-let js = '"use strict";\n';
+const { execSync } = require('child_process');
+let commit = process.env.GITHUB_SHA || ''; try { if (!commit) commit = execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim(); } catch (e) { commit = 'local'; }
+const date = new Date().toISOString().slice(0, 10);
+let js = '"use strict";\nconst BUILD_INFO = ' + JSON.stringify({ commit: commit.slice(0, 7), date }) + ';\n';
 for (const f of ORDER) {
   const code = fs.readFileSync(path.join(ROOT, 'src', f + '.js'), 'utf8');
   try { new vm.Script(code, { filename: f + '.js' }); } catch (e) { console.error('Syntax error in src/' + f + '.js:', e.message); process.exit(1); }
@@ -13,7 +16,9 @@ for (const f of ORDER) {
 try { new vm.Script(js, { filename: 'bundle.js' }); } catch (e) { console.error('Bundle syntax error:', e.message); process.exit(1); }
 if (/<\/script/i.test(js)) { console.error('Source contains a closing script tag literal; split it.'); process.exit(1); }
 const css = fs.readFileSync(path.join(ROOT, 'src', 'style.css'), 'utf8');
-const html = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Domain Breaker</title>\n<style id="db-style">' + css + '</style>\n</head>\n<body>\n<script id="db-src">' + js + '</script>\n</body>\n</html>\n';
+// the page shell lives in src/util.js (PAGE) so the in-game Download button reproduces this file exactly
+const PAGE = vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src', 'util.js'), 'utf8') + '\n;PAGE', {});
+const html = PAGE.html(css, js);
 fs.mkdirSync(path.join(ROOT, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'index.html'), html);
 fs.writeFileSync(path.join(ROOT, 'dist', 'DomainBreaker.html'), html);

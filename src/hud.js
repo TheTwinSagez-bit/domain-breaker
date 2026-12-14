@@ -14,6 +14,10 @@ const HUD = {
     if (label) this.text(label, x + 4, y + h - 3, '#fff', Math.min(13, h - 1));
   },
   draw(dt) {
+    // the HUD keeps 960x540 logical coordinates; on the Low preset its backing canvas is 640x360 (cheaper text/fill on slow CPUs)
+    const want = Settings.s.preset === 'low' ? 640 : 960;
+    if (this.canvas.width !== want) { this.canvas.width = want; this.canvas.height = want * 9 / 16; }
+    this.ctx.setTransform(want / this.W, 0, 0, want / this.W, 0, 0);
     const c = this.ctx, G = Game, p = G.player; const W = this.W, H = this.H; c.clearRect(0, 0, W, H);
     if (!p || Game.demo) return;
     if (!p.dead && Game.active) drawHands(c, W, H, p);
@@ -118,7 +122,7 @@ const HUD = {
     if (Settings.s.showFps) {
       const f = Main.fps; this.text('FPS ' + f.toFixed(0) + '  frame ' + Main.frameMs.toFixed(1) + 'ms', 12, 20, f >= 50 ? '#4f8' : f >= 30 ? '#ff4' : '#f44', 13);
       this.text('res ' + Render.W + 'x' + Render.H + '  actors ' + G.actors.length + '  proj ' + G.projs.length + '  parts ' + G.parts.length + '  spr ' + Render.stats.sprites, 12, 36, '#aaa', 11);
-      this.text('domains ' + G.domains.length + '  zones ' + G.zones.length + '  preset ' + Settings.s.preset, 12, 50, '#aaa', 11);
+      this.text('domains ' + G.domains.length + '  zones ' + G.zones.length + '  preset ' + Settings.s.preset + '  res ' + Render.W + 'x' + Render.H + (Settings.s.autoRes ? ' (auto ' + Math.round(Main.resScale * 100) + '%)' : '') + '  v' + VERSION + ' ' + BUILD.commit, 12, 50, '#aaa', 11);
     }
     if (G.training.on) this.text('TRAINING — [' + keyName(Settings.s.keys.panel[0]) + '] options', 12, Settings.s.showFps ? 66 : 20, '#9cf', 12);
   },

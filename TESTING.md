@@ -15,7 +15,10 @@ bash tests/run-all.sh
 | `tests/campaign.js` | For every chapter: red key reachable from the start, exit gate reachable with the key **and unreachable without it** on locked chapters, boss reachable, every enemy reachable, every secret wall adjacent to reachable floor; then completing the chapter (boss killed, step onto gate) ends the run, records progress and unlocks fighters (21/30 after a full campaign; the rest come from duels, survival and account level). |
 | `tests/download.js` | Clicks **Download Game → Download DomainBreaker.html**, saves the file, verifies it is byte-identical to the build, opens it from `file://` in a fresh **offline** browser context, starts Training and simulates 2s: boots with zero errors and **zero network requests**. |
 | `tests/save.js` | Progress and settings survive a reload; export → reset → import round-trip restores everything; invalid codes are rejected. |
+| `tests/embed.js [dir]` | Serves the site over HTTP like GitHub Pages: standalone page returns 200, all 30 fighter sprites/portraits and textures generated, zero external requests. Then embeds it cross-origin in three iframes — Google-Sites-like sandbox without pointer lock, a sandbox that blocks storage, and a permissive iframe — and in each: dismisses the splash, starts Training via clicks, moves with W, casts Q, checks free-mouse look (when capture is blocked), storage fallback and the "Open full game" link. |
 | `tests/input.js` | Real browser keyboard/mouse events at 1366×768: menu clicks into Training, W moves, LMB attacks, Shift dashes, G guards, Q casts, Tab opens the training panel, Esc pauses, Resume works. |
+
+`tests/perf.js [rate]` — CPU-throttled (default ×4) per-frame JS cost for each preset in a busy scene with an active domain. Results in this container vary run to run by ±40%; use them as rough guidance only.
 
 Helper scripts for manual investigation: `tests/boot.js` (boot + screenshot), `tests/shot.js` (run JS then screenshot), `tests/sim.js` (deterministic stepped simulation with logging).
 

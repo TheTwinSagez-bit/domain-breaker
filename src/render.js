@@ -36,7 +36,7 @@ const Render = {
   W: 426, H: 240, canvas: null, ctx: null, img: null, buf: null, zbuf: null, S: 1, horizon: 120, cam: null, skyCol: null, stats: { sprites: 0, parts: 0 },
   init(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false }); this.resize(); },
   resize() {
-    const s = Settings.s; const W = Math.round(s.renderW), H = Math.round(W * 9 / 16);
+    const s = Settings.s; const W = Math.max(160, Math.round(s.renderW * (s.autoRes && typeof Main !== 'undefined' ? Main.resScale : 1) / 2) * 2), H = Math.round(W * 9 / 16);
     if (W === this.W && H === this.H && this.img) return;
     this.W = W; this.H = H; this.canvas.width = W; this.canvas.height = H;
     this.img = this.ctx.createImageData(W, H); this.buf = new Uint32Array(this.img.data.buffer); this.zbuf = new Float32Array(W);
@@ -85,6 +85,12 @@ const Render = {
     const dcx = D ? D.x : 0, dcy = D ? D.y : 0, dR = D ? D.r * (D.active ? D.openT : 1) : 0;
     const [e1r, e1g, e1b] = env ? hexToRgb(env.color) : [0, 0, 0]; const [e2r, e2g, e2b] = env ? hexToRgb(env.color2) : [0, 0, 0];
     const tm = G.time;
+    // domain floor rings: precompute colour by squared distance (avoids sqrt+sin per pixel — big win on slow CPUs)
+    let ringR = null, ringG = null, ringB = null; const RQ = 16;
+    if (env && envK > 0.5) {
+      const n = Math.ceil(dR * dR * RQ) + 2; ringR = this.ringR && this.ringR.length >= n ? this.ringR : (this.ringR = new Float32Array(n + 64)); ringG = this.ringG && this.ringG.length >= n ? this.ringG : (this.ringG = new Float32Array(n + 64)); ringB = this.ringB && this.ringB.length >= n ? this.ringB : (this.ringB = new Float32Array(n + 64));
+      for (let i = 0; i < n; i++) { const dd = Math.sqrt(i / RQ); const ring = (Math.sin(dd * 3 - tm * 2) + 1) * 0.5; const k2 = ring * ring * ring * 0.6; ringR[i] = e2r + (e1r - e2r) * k2; ringG[i] = e2g + (e1g - e2g) * k2; ringB[i] = e2b + (e1b - e2b) * k2; }
+    }
     for (let y = 0; y < H; y++) {
       const isFloor = y > hor; const pr = isFloor ? y - hor : hor - y;
       if (pr === 0) { for (let x = 0; x < W; x++) buf[y * W + x] = fogPack; continue; }
@@ -106,10 +112,10 @@ const Render = {
         if (cxi >= 0 && cyi >= 0 && cxi < m.w && cyi < m.h) {
           let tex = isFloor ? baseFloor : ceilTex; let hz = 0;
           if (isFloor) { hz = m.floor[cyi * m.w + cxi]; if (hz) tex = FLOORTEX[HAZARD_INFO[hz].tex]; }
-          if (env && envK > 0.5 && (fx - dcx) * (fx - dcx) + (fy - dcy) * (fy - dcy) < dR * dR) {
+          const ddx2 = fx - dcx, ddy2 = fy - dcy, d2 = ddx2 * ddx2 + ddy2 * ddy2;
+          if (ringR && d2 < dR * dR) {
             // domain floor: glowing rings from domain centre
-            const dd = Math.hypot(fx - dcx, fy - dcy); const ring = (Math.sin(dd * 3 - tm * 2) + 1) * 0.5; const k2 = ring * ring * ring;
-            const rr = e2r + (e1r - e2r) * k2 * 0.6, gg = e2g + (e1g - e2g) * k2 * 0.6, bb2 = e2b + (e1b - e2b) * k2 * 0.6;
+            const ri = (d2 * RQ) | 0; const rr = ringR[ri], gg = ringG[ri], bb2 = ringB[ri];
             col = ((255 << 24) | ((bb2 * b + fb * ib) << 16) | ((gg * b + fg * ib) << 8) | (rr * b + fr * ib)) >>> 0;
           } else if (!tex) col = fogPack;
           else {
@@ -231,11 +237,13 @@ const Render = {
     const ghost = a.data.invis > 0 ? 0.5 : 0;
     const it = 1 - tint;
     const fx0 = Math.max(0, x0), fx1 = Math.min(W, x1), fy0 = Math.max(0, y0), fy1 = Math.min(H, y1);
+    const txStep = tw / ((x1 - x0) || 1), tyStep = th / ((y1 - y0) || 1), ty0 = (fy0 - y0) * tyStep;
     for (let x = fx0; x < fx1; x++) {
       if (P.d >= zb[x]) continue;
-      const tx = Math.floor((x - x0) / (x1 - x0) * tw); if (tx < 0 || tx >= tw) continue;
-      for (let y = fy0; y < fy1; y++) {
-        const ty = Math.floor((y - y0) / (y1 - y0) * th);
+      const tx = ((x - x0) * txStep) | 0; if (tx < 0 || tx >= tw) continue;
+      let tyf = ty0;
+      for (let y = fy0; y < fy1; y++, tyf += tyStep) {
+        const ty = tyf | 0; if (ty >= th) break;
         const c = td[ty * tw + tx]; if ((c >>> 24) === 0) continue;
         if (ghost && (x + y) & 1) continue;
         let r = c & 255, g = (c >> 8) & 255, bl = (c >> 16) & 255;

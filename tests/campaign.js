@@ -3,7 +3,7 @@ const { chromium } = require('playwright'); const path = require('path');
 (async () => {
   const b = await chromium.launch(); const pg = await b.newPage();
   const errs = []; pg.on('pageerror', e => errs.push(e.message));
-  await pg.goto('file://' + path.join(__dirname, '..', 'index.html')); await pg.waitForTimeout(800);
+  await pg.goto('file://' + path.join(__dirname, '..', 'index.html')); await pg.waitForFunction(() => typeof Main !== 'undefined' && Main.ready, null, { timeout: 60000 });
   const r = await pg.evaluate(() => {
     Main.loop = () => { }; localStorage.clear(); Progress.reset(); const out = []; let fail = 0;
     for (const L of CAMPAIGN) {

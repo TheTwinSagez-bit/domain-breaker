@@ -19,7 +19,7 @@ const DEFAULT_KEYS = {
 const DEFAULT_SETTINGS = {
   preset: 'medium', renderW: 426, floorTex: true, particles: 0.7, lighting: true, sky: true, fpsCap: 60,
   fov: 70, sens: 1.0, keyTurn: 2.6, master: 0.8, sfx: 0.85, music: 0.45, shake: 1.0, showFps: false,
-  dmgNumbers: true, crosshair: true, minimap: true, difficulty: 'normal', headBob: true, hitstop: true,
+  dmgNumbers: true, crosshair: true, minimap: true, difficulty: 'normal', headBob: true, hitstop: true, autoRes: true,
   keys: null,
 };
 const Settings = {
@@ -46,6 +46,9 @@ const DIFFICULTY = {
 const Input = {
   down: new Set(), pressed: new Set(), released: new Set(), mdx: 0, mdy: 0, locked: false, canvas: null,
   listeners: [], rebinding: null, anyKey: null,
+  // embed support: when the host page blocks pointer lock (e.g. a sandboxed iframe) we fall back to free-mouse look
+  embedded: (() => { try { return window.top !== window; } catch (e) { return true; } })(),
+  lockFailed: false, freeLook: false, mx: 0.5, over: false,
   init(canvas) {
     this.canvas = canvas;
     const onKey = (e, isDown) => {
@@ -69,14 +72,26 @@ const Input = {
       if (this.rebinding && e.target.closest && e.target.closest('.rebind-target')) { e.preventDefault(); const cb = this.rebinding; this.rebinding = null; cb(mcode(e.button)); }
     });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
-    document.addEventListener('mousemove', e => { if (this.locked) { this.mdx += e.movementX || 0; this.mdy += e.movementY || 0; } });
+    document.addEventListener('mousemove', e => {
+      if (this.locked) { this.mdx += e.movementX || 0; this.mdy += e.movementY || 0; return; }
+      const r = canvas.getBoundingClientRect(); this.mx = clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1); this.over = e.clientY >= r.top && e.clientY <= r.bottom;
+      if (this.freeLook && Game.active && !Game.paused && !Game.uiOpen) this.mdx += clamp(e.movementX || 0, -60, 60);
+    });
+    document.addEventListener('mouseleave', () => { this.over = false; });
+    document.addEventListener('pointerlockerror', () => { if (!this.lockFailed) { this.lockFailed = true; this.freeLook = true; if (typeof UI !== 'undefined' && UI.lockBlocked) UI.lockBlocked(); } });
+    // losing focus (clicking outside an embed, alt-tab) pauses the run so keys can't get stuck
+    window.addEventListener('blur', () => { this.down.clear(); if (Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true); });
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
       if (was && !this.locked && Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true);
     });
   },
-  lock() { try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } },
+  lock() {
+    try { window.focus(); } catch (e) { }
+    if (this.lockFailed || !this.canvas.requestPointerLock) { this.lockFailed = true; this.freeLook = true; return; }
+    try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { if (!this.lockFailed) { this.lockFailed = true; this.freeLook = true; if (typeof UI !== 'undefined' && UI.lockBlocked) UI.lockBlocked(); } }); } catch (e) { this.lockFailed = true; this.freeLook = true; }
+  },
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
   is(action) { const ks = Settings.s.keys[action]; for (let i = 0; i < ks.length; i++) if (this.down.has(ks[i])) return true; return false; },
   hit(action) { const ks = Settings.s.keys[action]; for (let i = 0; i < ks.length; i++) if (this.pressed.has(ks[i])) return true; return false; },

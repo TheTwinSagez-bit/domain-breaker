@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 (async () => {
   const b = await chromium.launch(); const pg = await b.newPage();
-  await pg.goto('file://' + path.join(__dirname, '..', 'index.html')); await pg.waitForTimeout(600);
+  await pg.goto('file://' + path.join(__dirname, '..', 'index.html')); await pg.waitForFunction(() => typeof Main !== 'undefined' && Main.ready, null, { timeout: 60000 });
   const md = await pg.evaluate(() => {
     const K = { primary: 'LMB', secondary: 'RMB', q: 'Q', e: 'E', r: 'R', g: 'G' };
     let s = '# Characters\n\nAll 30 fighters are defined data-first in `src/characters.js`. This file is generated from that data by `node tools/gen-characters-md.js` — do not edit by hand.\n\n';

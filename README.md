@@ -4,7 +4,8 @@ Retro first-person supernatural sorcery combat — a DOOM-style raycaster where 
 
 ## Play
 
-- **Online / local:** open `index.html` (repo root) in Chrome, Edge or Firefox. No server, install or internet needed — `file://` works.
+- **Online:** **https://thetwinsagez-bit.github.io/domain-breaker/** (GitHub Pages, deployed automatically from `main`).
+- **Local:** open `index.html` (repo root) in Chrome, Edge or Firefox. No server, install or internet needed — `file://` works.
 - **Offline copy:** in the game choose **Download Game → Download DomainBreaker.html**, or take `dist/DomainBreaker.html`. It is one self-contained file (~420 KiB).
 - **Chromebook / older laptops:** Settings → Preset **LOW** (320×180 internal resolution, 30 FPS cap). The game picks a preset automatically on first launch.
 
@@ -33,6 +34,12 @@ Retro first-person supernatural sorcery combat — a DOOM-style raycaster where 
 | Interact (doors, secrets, exit gate) | T |
 | Pause | Esc |
 | Training panel | Tab |
+
+## Hosting & deployment
+
+- **GitHub Pages:** `.github/workflows/deploy.yml` runs on every push to `main` (i.e. every merged pull request): build → assemble `_site/` (`tools/site.js`) → full test suite incl. an HTTP/iframe embed test → publish. A failing test blocks the release. `version.json` on the site reports the deployed version and commit.
+- **CI:** `.github/workflows/ci.yml` runs the same tests on every pull request and on pushes to other branches.
+- **Google Sites:** Insert → **Embed** → **By URL** → paste `https://thetwinsagez-bit.github.io/domain-breaker/` → choose *Whole page*/resize to full width. Inside the embed the game works with keyboard, mouse and audio after one click; if the host blocks mouse capture it automatically switches to free-mouse look (screen edges keep turning, ←/→ turn) and shows an **Open full game ↗** button that opens the standalone page with full mouse capture, fullscreen and saves. See `DEPLOYMENT.md`.
 
 ## Development
 

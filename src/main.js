@@ -1,21 +1,38 @@
 // ===== main.js — boot, game loop, player controller and per-actor simulation =====
 const Main = {
-  fps: 60, frameMs: 16, last: 0, fpsAcc: 0, fpsN: 0, ready: false, seenT: 0, errors: [],
+  fps: 60, frameMs: 16, last: 0, resScale: 1, perfT: 0, goodT: 0, fpsAcc: 0, fpsN: 0, ready: false, seenT: 0, errors: [],
   init() {
-    Progress.load();
+    // staged boot so the loading screen can paint between generation steps (matters on slow Chromebooks)
+    window.addEventListener('error', e => { Main.errors.push(String(e.message)); });
+    Store.probe(); Progress.load();
     Settings.init(Progress.d.settings);
     if (!Progress.d.settings) { Settings.applyPreset(Main.guessPreset()); }
-    genTextures(); genSkies(); genSprites();
-    for (const ch of CHARACTERS) genCharacterSprites(ch);
-    const sv = ENEMIES.sovereign; SPR.sovereign = { frames: makeFrames(48, 64, humanoidDraw(sv.vis), { cast: 1, block: 1 }), scale: 1.6, fly: 0, blood: '#5a2a8a' };
-    UI.init();
-    this.ready = true; this.last = performance.now();
-    window.addEventListener('error', e => { Main.errors.push(String(e.message)); });
-    requestAnimationFrame(t => this.loop(t));
+    const steps = [['Carving walls…', () => genTextures()], ['Painting skies…', () => genSkies()], ['Summoning curses…', () => genSprites()]];
+    for (let i = 0; i < CHARACTERS.length; i += 5) steps.push(['Awakening sorcerers… ' + Math.min(30, i + 5) + '/30', () => { for (const ch of CHARACTERS.slice(i, i + 5)) genCharacterSprites(ch); }]);
+    steps.push(['Raising the throne…', () => { const sv = ENEMIES.sovereign; SPR.sovereign = { frames: makeFrames(48, 64, humanoidDraw(sv.vis), { cast: 1, block: 1 }), scale: 1.6, fly: 0, blood: '#5a2a8a' }; }]);
+    steps.push(['Opening the gate…', () => UI.init()]);
+    let i = 0; const fill = document.getElementById('bootfill'), msg = document.getElementById('bootmsg');
+    const next = () => {
+      if (i >= steps.length) { this.ready = true; this.last = performance.now(); const b = document.getElementById('boot'); if (b) { b.classList.add('done'); setTimeout(() => b.remove(), 500); } requestAnimationFrame(t => this.loop(t)); return; }
+      const [label, fn] = steps[i++]; if (msg) msg.textContent = label;
+      try { fn(); } catch (e) { console.error(e); Main.errors.push(String(e && e.stack || e)); if (msg) msg.textContent = 'Failed to start: ' + e.message; return; }
+      if (fill) fill.style.width = Math.round(i / steps.length * 100) + '%';
+      setTimeout(next, 0);
+    };
+    setTimeout(next, 0);
+  },
+  // dynamic resolution: drop internal resolution when the machine can't hold the frame cap, recover when it can
+  adaptRes(dt) {
+    const s = Settings.s; if (!s.autoRes || !Game.active || Game.paused || document.hidden || dt >= 0.1) { this.perfT = 0; return; }
+    const cap = s.fpsCap || 60; this.perfT += dt;
+    if (this.perfT < 2) return; this.perfT = 0;
+    if (this.fps < cap * 0.82 && this.resScale > 0.55) { this.resScale = Math.max(0.55, +(this.resScale - 0.1).toFixed(2)); this.goodT = 0; }
+    else if (this.fps >= cap * 0.95) { this.goodT += 2; if (this.goodT >= 8 && this.resScale < 1) { this.resScale = Math.min(1, +(this.resScale + 0.1).toFixed(2)); this.goodT = 0; } }
+    else this.goodT = 0;
   },
   guessPreset() {
     const cores = navigator.hardwareConcurrency || 4; const mem = navigator.deviceMemory || 4;
-    if (cores <= 2 || mem <= 2) return 'low'; if (cores >= 8 && mem >= 8) return 'high'; return 'medium';
+    if (/CrOS/.test(navigator.userAgent) || cores <= 2 || mem <= 2) return 'low'; if (cores >= 8 && mem >= 8) return 'high'; return 'medium';
   },
   loop(now) {
     requestAnimationFrame(t => this.loop(t));
@@ -28,6 +45,7 @@ const Main = {
     Input.endFrame();
     this.frameMs = lerp(this.frameMs, performance.now() - t0, 0.1);
     this.fpsAcc += dt; this.fpsN++; if (this.fpsAcc >= 0.5) { this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; }
+    this.adaptRes(dt);
   },
   frame(dt) {
     const G = Game;
@@ -87,6 +105,7 @@ const Main = {
     const G = Game, s = Settings.s, k = p.k;
     // look
     p.a = normAng(p.a + Input.mdx * 0.0022 * s.sens + ((Input.is('turnR') ? 1 : 0) - (Input.is('turnL') ? 1 : 0)) * s.keyTurn * dt);
+    if (Input.freeLook && !Input.locked && Input.over) { const e = Input.mx < 0.1 ? -(0.1 - Input.mx) / 0.1 : Input.mx > 0.9 ? (Input.mx - 0.9) / 0.1 : 0; p.a = normAng(p.a + e * s.keyTurn * 1.2 * dt); } // edge-turn when the mouse can't be captured
     // movement intent
     let f = (Input.is('forward') ? 1 : 0) - (Input.is('back') ? 1 : 0), st = (Input.is('right') ? 1 : 0) - (Input.is('left') ? 1 : 0);
     if (p.st.confuse) { f = -f; st = -st; }

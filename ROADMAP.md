@@ -15,6 +15,7 @@ Status key: ✅ done and covered by automated tests · 🟡 done, needs human ve
 | v0.8 | Automated test suite (smoke, campaign, download, save) | ✅ |
 | v0.9 | Balance pass (duel TTK, Rift Flash timing, AI pacing), UI polish | ✅ (first pass) |
 | v1.0 | Docs, release notes, IP notes | ✅ |
+| v1.1 | GitHub Pages CI/CD, loading screen, start splash, embed (Google Sites) support, adaptive resolution | ✅ (automated); 🟡 live Google Sites embed needs a human check |
 
 ## Feature checklist
 - ✅ 30 playable fighters, each with 7 abilities + passive + domain/ultimate; all exercised by `tests/smoke.js`

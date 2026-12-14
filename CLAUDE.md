@@ -1,13 +1,15 @@
 # CLAUDE.md — contributor / agent guide
 
 ## What this is
-Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30 data-driven sorcerers, a domain-clash system and five modes. Status: **v1.0.0 released on branch `claude/stoic-pascal-zxjfw1`**; all automated tests pass.
+Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30 data-driven sorcerers, a domain-clash system and five modes. Status: **v1.1.0** — deployed to GitHub Pages from `main` by `.github/workflows/deploy.yml` (https://thetwinsagez-bit.github.io/domain-breaker/); all automated tests pass.
 
 ## Ground rules
 - Plain classic scripts sharing one global scope — **no ES modules, no bundler, no runtime dependencies** (must run from `file://`).
 - Never write a literal closing script tag inside `src/*.js` (the build refuses it; split the string as in `UI.buildOffline`).
 - No external assets. All art/audio is procedural (`textures.js`, `sprites.js`, `audio.js`).
 - Do not mark features complete in ROADMAP.md unless a test or a human verified them.
+- The page shell (head, loading screen) lives in `PAGE` in `src/util.js`; never hand-edit `index.html`.
+- `main` is production: every push to it deploys. Work on a branch; CI must pass.
 - After changing `src/`, run `node tools/build.js` — `index.html` and `dist/DomainBreaker.html` are committed build outputs and must stay in sync.
 - After changing fighter data run `node tools/gen-characters-md.js` to refresh CHARACTERS.md.
 
@@ -36,7 +38,7 @@ Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30
 Append an object to `CHARACTERS` in `characters.js` (copy an existing one): `id, name, title, role, diff, desc, lore, stats, vis, strengths, weaknesses, unlock, primary, secondary, q, e, r, g, passive, domain` (+ optional `init(a)` for per-fighter `a.data` state). Use `AB.*` primitives. Then build, run `node tests/smoke.js` (it automatically covers every entry in `CHARACTERS`), and regenerate CHARACTERS.md.
 
 ## Testing
-`bash tests/run-all.sh` (build + smoke + campaign + download + save). See TESTING.md. `tests/sim.js` runs deterministic stepped simulations for balance work, e.g.
+`bash tests/run-all.sh` (build + site + smoke + campaign + download + save + input + embed). See TESTING.md. `tests/sim.js` runs deterministic stepped simulations for balance work, e.g.
 `node tests/sim.js "Modes.start(DuelMode('jojo','master'),'kusuna',{diff:'normal'})" 3000 "AUTO()" "Game.player.hp+' '+Game.mode.opp.hp" 300`.
 Headless frame rate is meaningless in the container (software compositing); measure JS cost by timing `Render.frame`/`Main.update` directly.
 
