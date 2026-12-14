@@ -7,7 +7,7 @@ const BUILD = (typeof BUILD_INFO !== 'undefined') ? BUILD_INFO : { commit: 'dev'
 // Single source of truth for the page shell: used by tools/build.js AND the in-game Download button,
 // so the downloaded copy is byte-identical to the hosted one.
 const PAGE = {
-  head: '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Domain Breaker</title>\n'
+  head: '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">\n<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">\n<title>Domain Breaker</title>\n'
     + '<meta name="description" content="Domain Breaker: a retro first-person sorcery combat game. 30 sorcerers, domain clashes, five modes. Runs in the browser, works offline.">\n'
     + '<meta name="theme-color" content="#0a0410">\n<meta property="og:title" content="Domain Breaker">\n<meta property="og:description" content="Retro first-person sorcery combat in your browser.">\n'
     + '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%230a0410%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27none%27 stroke=%27%23c9a0ff%27 stroke-width=%272%27/%3E%3Cpath d=%27M3 13L13 3%27 stroke=%27%23ff3050%27 stroke-width=%272%27/%3E%3C/svg%3E">\n',

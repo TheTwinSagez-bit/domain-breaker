@@ -29,8 +29,8 @@ const UI = {
   },
   splash() {
     const sp = el('div', { id: 'splash' },
-      el('div', { class: 'spin' }, 'CLICK OR PRESS ANY KEY TO START'),
-      el('div', { class: 'small' }, 'Best with keyboard & mouse · v' + VERSION + (BUILD.commit !== 'dev' ? ' (' + BUILD.commit + ')' : '')),
+      el('div', { class: 'spin' }, Touch.coarse() ? 'TAP TO START' : 'CLICK OR PRESS ANY KEY TO START'),
+      el('div', { class: 'small' }, (Touch.coarse() ? 'Touch controls ready · keyboard & mouse also supported · v' : 'Best with keyboard & mouse · touch supported · v') + VERSION + (BUILD.commit !== 'dev' ? ' (' + BUILD.commit + ')' : '')),
       Input.embedded ? this.standaloneBox() : '');
     const go = e => {
       if (e && e.type === 'keydown' && (e.ctrlKey || e.metaKey || e.altKey)) return;
@@ -246,7 +246,7 @@ const UI = {
   // ------------------------------------------------------------------ in-game transitions
   enterGame() {
     Game.demo = false; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame';
-    this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, Input.freeLook ? 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause' : 'Click to capture the mouse  ·  ESC to pause'));
+    this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, Touch.active() ? 'Left thumb: move  ·  drag on the right: look  ·  II pauses' : Input.freeLook ? 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause' : 'Click to capture the mouse  ·  ESC to pause'));
     Input.lock();
   },
   showPause() {
@@ -315,6 +315,9 @@ const UI = {
         el('h3', {}, 'Feedback'), slider('Screen shake', 'shake', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'), slider('Damage screen effects', 'dmgFx', 0, 1, 0.05, v => v ? Math.round(v * 100) + '%' : 'Off'), check('Damage direction indicators', 'hurtDir'), check('Head bob', 'headBob'), check('Hit-stop', 'hitstop'), check('Damage numbers', 'dmgNumbers'), check('Crosshair', 'crosshair'), check('Minimap', 'minimap'),
         el('h3', {}, 'Audio'), slider('Master volume', 'master', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Effects', 'sfx', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Music', 'music', 0, 1, 0.05, v => Math.round(v * 100) + '%'),
         el('h3', {}, 'Controls'), slider('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), slider('Keyboard turn speed', 'keyTurn', 1, 8, 0.1, v => v.toFixed(1)));
+      const tm = el('div', { class: 'row' }, el('b', {}, 'Touch controls: ')); for (const [v, l] of [['auto', 'AUTO'], ['on', 'ON'], ['off', 'OFF']]) tm.append(this.btn(l, () => { s.touchUi = v; this.saveSettings(); rerender(); }, 'small' + (s.touchUi === v ? ' on' : '')));
+      body.append(el('h3', {}, 'Touchscreen'), tm, el('p', { class: 'hint' }, 'AUTO shows on-screen controls when you touch the screen and hides them when you use a keyboard or mouse.'),
+        slider('Touch look speed', 'touchSens', 0.3, 3, 0.05, v => v.toFixed(2)), slider('Touch button size', 'touchSize', 0.7, 1.4, 0.05, v => Math.round(v * 100) + '%'));
       const kb = el('div', { class: 'keys' });
       const names = { forward: 'Move forward', back: 'Move back', left: 'Strafe left', right: 'Strafe right', primary: 'Primary attack', secondary: 'Secondary', q: 'Special 1 (Q)', e: 'Special 2 (E)', r: 'Utility / energy (R)', domain: 'Domain / Ultimate', guard: 'Defense', dash: 'Dash', dodge: 'Dodge', interact: 'Interact', turnL: 'Turn left', turnR: 'Turn right', pause: 'Pause', panel: 'Training panel' };
       for (const [a, label] of ACTIONS) {

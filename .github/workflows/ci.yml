@@ -30,5 +30,6 @@ jobs:
       - run: node tests/settings.js
       - run: node tests/combat.js
       - run: node tests/ui.js
+      - run: node tests/touch.js
       - run: node tests/input.js
       - run: node tests/embed.js _site

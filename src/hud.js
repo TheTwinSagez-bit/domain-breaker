@@ -101,7 +101,7 @@ const HUD = {
     for (const b of p.buffs) { if (b.id === 'zone') { c.fillStyle = '#ff2040'; c.fillRect(sx, py + 72, 28, 14); this.text('ZON', sx + 14, py + 83, '#000', 10, 'center', true, false); sx += 31; } }
     if (G.keys.red) { c.fillStyle = '#e22'; c.fillRect(350, py + 20, 14, 14); this.text('KEY', 357, py + 46, '#e22', 10, 'center'); }
     // ---- bottom-center: ability bar ----
-    const slots = [['primary', 'LMB'], ['secondary', 'RMB'], ['q'], ['e'], ['r'], ['g', 'guard'], ['f', 'domain']];
+    const slots = Touch.shown ? [] : [['primary', 'LMB'], ['secondary', 'RMB'], ['q'], ['e'], ['r'], ['g', 'guard'], ['f', 'domain']];
     const sw = 50, gap = 6; let bx = W - 14 - slots.length * (sw + gap); const byy = H - 62;
     for (const [slot, act] of slots) {
       const ab = p.k[slot]; if (!ab) continue;
@@ -131,7 +131,7 @@ const HUD = {
       this.text('res ' + Render.W + 'x' + Render.H + '  actors ' + G.actors.length + '  proj ' + G.projs.length + '  parts ' + G.parts.length + '  spr ' + Render.stats.sprites, 12, 36, '#aaa', 11);
       this.text('domains ' + G.domains.length + '  zones ' + G.zones.length + '  preset ' + Settings.s.preset + '  res ' + Render.W + 'x' + Render.H + (Settings.s.autoRes ? ' (auto ' + Math.round(Main.resScale * 100) + '%)' : '') + '  v' + VERSION + ' ' + BUILD.commit, 12, 50, '#aaa', 11);
     }
-    if (G.training.on) this.text('TRAINING — [' + keyName(Settings.s.keys.panel[0]) + '] options', 12, Settings.s.showFps ? 66 : 20, '#9cf', 12);
+    if (G.training.on && !Touch.shown) this.text('TRAINING — [' + keyName(Settings.s.keys.panel[0]) + '] options', 12, Settings.s.showFps ? 66 : 20, '#9cf', 12);
   },
   minimap(x, y, size) {
     const c = this.ctx, m = Game.map, p = Game.player; const R = 12; const cs = size / (R * 2);

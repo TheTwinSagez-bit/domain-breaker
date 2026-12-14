@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Domain Breaker</title>
 <meta name="description" content="Domain Breaker: a retro first-person sorcery combat game. 30 sorcerers, domain clashes, five modes. Runs in the browser, works offline.">
 <meta name="theme-color" content="#0a0410">
@@ -120,12 +121,40 @@ body.presplash .tmenu, body.presplash .tfoot, body.presplash .hostbar { visibili
 .standalone .btn { font-size: 18px; padding: 10px 22px; }
 .standalone .small { color: #ccc; user-select: all; }
 .confirm p { max-width: 460px; margin: 10px auto 16px; }
+
+/* v1.2: touchscreen controls (touch.js). Hidden unless touch play is active, so keyboard/mouse play is unaffected. */
+#stage { touch-action: none; }
+html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+body.touchgame { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#touch { display: none; position: fixed; inset: 0; z-index: 6; touch-action: none; user-select: none; -webkit-user-select: none; --ts: 1; }
+#touch.on { display: block; }
+.tjoy { position: absolute; width: calc(26vmin * var(--ts)); height: calc(26vmin * var(--ts)); margin: calc(-13vmin * var(--ts)) 0 0 calc(-13vmin * var(--ts)); border-radius: 50%; border: 2px solid #fff5; background: #0004; display: none; pointer-events: none; }
+.tjoy.on { display: block; }
+.tknob { position: absolute; left: 50%; top: 50%; width: 42%; height: 42%; margin: -21% 0 0 -21%; border-radius: 50%; background: #fff6; border: 2px solid #fffa; }
+.tpad { position: absolute; right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4, calc(12.5vmin * var(--ts))); grid-template-rows: repeat(4, calc(12.5vmin * var(--ts))); gap: calc(1.4vmin * var(--ts));
+  grid-template-areas: ". domain q e" ". r secondary interact" "dash guard primary primary" "dodge . primary primary"; }
+.a-primary { grid-area: primary; } .a-secondary { grid-area: secondary; } .a-q { grid-area: q; } .a-e { grid-area: e; } .a-r { grid-area: r; } .a-guard { grid-area: guard; }
+.a-dash { grid-area: dash; } .a-dodge { grid-area: dodge; } .a-domain { grid-area: domain; } .a-interact { grid-area: interact; }
+.tbtn { position: relative; border-radius: 50%; border: 2px solid #fff6; background: rgba(20, 10, 34, 0.55); color: #fff; display: flex; align-items: center; justify-content: center; font: bold calc(2.6vmin * var(--ts)) monospace; overflow: hidden; touch-action: none; }
+.tbtn::after { content: ''; position: absolute; inset: 0; background: conic-gradient(rgba(0, 0, 0, 0.65) calc(var(--cd, 0) * 360deg), transparent 0); pointer-events: none; }
+.tbtn span { position: relative; z-index: 1; pointer-events: none; }
+.tbtn.on { background: rgba(160, 96, 255, 0.6); border-color: #fff; }
+.tbtn.big { font-size: calc(4vmin * var(--ts)); border-color: #ff4a6a; }
+.tbtn.dom { border-color: #a060ff; } .tbtn.dom.ready { border-color: #ffd84a; box-shadow: 0 0 14px #ffd84a; }
+.tbtn.lowen { color: #7cf; }
+.tbtn.small { font-size: calc(2vmin * var(--ts)); }
+.tsys { position: absolute; top: calc(8px + env(safe-area-inset-top)); width: 44px; height: 44px; font-size: 16px; }
+.tpause { left: calc(8px + env(safe-area-inset-left)); } .tpanel { left: calc(60px + env(safe-area-inset-left)); }
+body.touchgame .clickhint { bottom: auto; top: 58px; }
+/* portrait: game view at the top, controls in the space below it */
+@media (orientation: portrait) { body.touchui #stage { align-items: flex-start; padding-top: env(safe-area-inset-top); } }
+@media (max-width: 700px), (max-height: 500px) { .panel { padding: 10px 12px; margin: 8px auto; } .btn.big { font-size: 16px; } h1.title { font-size: 44px; } }
 </style>
 </head>
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"a6cd5a1","date":"2026-12-14"};
+const BUILD_INFO = {"commit":"df51760","date":"2026-12-14"};
 
 // ---- util.js ----
 'use strict';
@@ -137,7 +166,7 @@ const BUILD = (typeof BUILD_INFO !== 'undefined') ? BUILD_INFO : { commit: 'dev'
 // Single source of truth for the page shell: used by tools/build.js AND the in-game Download button,
 // so the downloaded copy is byte-identical to the hosted one.
 const PAGE = {
-  head: '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Domain Breaker</title>\n'
+  head: '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">\n<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">\n<title>Domain Breaker</title>\n'
     + '<meta name="description" content="Domain Breaker: a retro first-person sorcery combat game. 30 sorcerers, domain clashes, five modes. Runs in the browser, works offline.">\n'
     + '<meta name="theme-color" content="#0a0410">\n<meta property="og:title" content="Domain Breaker">\n<meta property="og:description" content="Retro first-person sorcery combat in your browser.">\n'
     + '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%230a0410%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27none%27 stroke=%27%23c9a0ff%27 stroke-width=%272%27/%3E%3Cpath d=%27M3 13L13 3%27 stroke=%27%23ff3050%27 stroke-width=%272%27/%3E%3C/svg%3E">\n',
@@ -280,7 +309,8 @@ const DEFAULT_SETTINGS = {
   preset: 'medium', renderW: 426, floorTex: true, particles: 0.7, lighting: true, sky: true, fpsCap: 60,
   fov: 70, sens: 1.0, keyTurn: 3.4, master: 0.8, sfx: 0.85, music: 0.45, shake: 1.0, showFps: false,
   dmgNumbers: true, crosshair: true, minimap: true, difficulty: 'normal', headBob: true, hitstop: true, autoRes: true,
-  dmgFx: 1.0, hurtDir: true, settingsVer: 2, // v1.2: damage screen-effect intensity (0 = off), directional damage indicators
+  dmgFx: 1.0, hurtDir: true, settingsVer: 2,
+  touchUi: 'auto', touchSens: 1.0, touchSize: 1.0, // touch controls: auto-detect / on / off, look speed, button size // v1.2: damage screen-effect intensity (0 = off), directional damage indicators
   keys: null,
 };
 const Settings = {
@@ -293,6 +323,7 @@ const Settings = {
     this.s.keys = Settings.sanitizeKeys(saved.keys);
     // v1.1 -> v1.2: keyboard turning was too slow; move players still on the old default to the new one
     if (!(saved.settingsVer >= 2) && saved.keyTurn === 2.6) this.s.keyTurn = DEFAULT_SETTINGS.keyTurn;
+    if (!['auto', 'on', 'off'].includes(this.s.touchUi)) this.s.touchUi = 'auto'; this.s.touchSens = clamp(this.s.touchSens, 0.3, 3); this.s.touchSize = clamp(this.s.touchSize, 0.7, 1.4);
     this.s.keyTurn = clamp(this.s.keyTurn, 1, 8); this.s.dmgFx = clamp(this.s.dmgFx, 0, 1); this.s.settingsVer = 2;
   },
   // key bindings: keep only valid saved codes per known action; missing/malformed/outdated entries use DEFAULT_KEYS
@@ -319,6 +350,7 @@ const DIFFICULTY = {
 // ---------- input ----------
 const Input = {
   down: new Set(), pressed: new Set(), released: new Set(), mdx: 0, mdy: 0, locked: false, canvas: null,
+  vdown: new Set(), vpressed: new Set(), vreleased: new Set(), tmove: { f: 0, s: 0 }, // touch controls (touch.js): actions by name + analog stick
   listeners: [], rebinding: null, anyKey: null,
   // embed support: when the host page blocks pointer lock (e.g. a sandboxed iframe) we fall back to free-mouse look
   embedded: (() => { try { return window.top !== window; } catch (e) { return true; } })(),
@@ -363,16 +395,17 @@ const Input = {
   },
   lock() {
     try { window.focus(); } catch (e) { }
+    if (typeof Touch !== 'undefined' && Touch.active()) return; // touch play never captures the pointer
     if (!this.canvas.requestPointerLock) { this.lockFailed = true; this.freeLook = true; return; }
     // after a failure keep playing in free-look, but quietly retry on later clicks (some hosts only allow capture after interaction)
     if (this.lockFailed) { const now = performance.now(); if (now - (this.lastTry || 0) < 1500) return; this.lastTry = now; }
     try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { if (!this.lockFailed) { this.lockFailed = true; this.freeLook = true; if (typeof UI !== 'undefined' && UI.lockBlocked) UI.lockBlocked(); } }); } catch (e) { this.lockFailed = true; this.freeLook = true; }
   },
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
-  is(action) { const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.down.has(ks[i])) return true; return false; },
-  hit(action) { const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.pressed.has(ks[i])) return true; return false; },
-  up(action) { const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.released.has(ks[i])) return true; return false; },
-  endFrame() { this.pressed.clear(); this.released.clear(); this.mdx = 0; this.mdy = 0; },
+  is(action) { if (this.vdown.has(action)) return true; const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.down.has(ks[i])) return true; return false; },
+  hit(action) { if (this.vpressed.has(action)) return true; const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.pressed.has(ks[i])) return true; return false; },
+  up(action) { if (this.vreleased.has(action)) return true; const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.released.has(ks[i])) return true; return false; },
+  endFrame() { this.pressed.clear(); this.released.clear(); this.vpressed.clear(); this.vreleased.clear(); this.mdx = 0; this.mdy = 0; },
 };
 function keyName(code) {
   if (!code) return '—';
@@ -3849,7 +3882,7 @@ const HUD = {
     for (const b of p.buffs) { if (b.id === 'zone') { c.fillStyle = '#ff2040'; c.fillRect(sx, py + 72, 28, 14); this.text('ZON', sx + 14, py + 83, '#000', 10, 'center', true, false); sx += 31; } }
     if (G.keys.red) { c.fillStyle = '#e22'; c.fillRect(350, py + 20, 14, 14); this.text('KEY', 357, py + 46, '#e22', 10, 'center'); }
     // ---- bottom-center: ability bar ----
-    const slots = [['primary', 'LMB'], ['secondary', 'RMB'], ['q'], ['e'], ['r'], ['g', 'guard'], ['f', 'domain']];
+    const slots = Touch.shown ? [] : [['primary', 'LMB'], ['secondary', 'RMB'], ['q'], ['e'], ['r'], ['g', 'guard'], ['f', 'domain']];
     const sw = 50, gap = 6; let bx = W - 14 - slots.length * (sw + gap); const byy = H - 62;
     for (const [slot, act] of slots) {
       const ab = p.k[slot]; if (!ab) continue;
@@ -3879,7 +3912,7 @@ const HUD = {
       this.text('res ' + Render.W + 'x' + Render.H + '  actors ' + G.actors.length + '  proj ' + G.projs.length + '  parts ' + G.parts.length + '  spr ' + Render.stats.sprites, 12, 36, '#aaa', 11);
       this.text('domains ' + G.domains.length + '  zones ' + G.zones.length + '  preset ' + Settings.s.preset + '  res ' + Render.W + 'x' + Render.H + (Settings.s.autoRes ? ' (auto ' + Math.round(Main.resScale * 100) + '%)' : '') + '  v' + VERSION + ' ' + BUILD.commit, 12, 50, '#aaa', 11);
     }
-    if (G.training.on) this.text('TRAINING — [' + keyName(Settings.s.keys.panel[0]) + '] options', 12, Settings.s.showFps ? 66 : 20, '#9cf', 12);
+    if (G.training.on && !Touch.shown) this.text('TRAINING — [' + keyName(Settings.s.keys.panel[0]) + '] options', 12, Settings.s.showFps ? 66 : 20, '#9cf', 12);
   },
   minimap(x, y, size) {
     const c = this.ctx, m = Game.map, p = Game.player; const R = 12; const cs = size / (R * 2);
@@ -4297,8 +4330,8 @@ const UI = {
   },
   splash() {
     const sp = el('div', { id: 'splash' },
-      el('div', { class: 'spin' }, 'CLICK OR PRESS ANY KEY TO START'),
-      el('div', { class: 'small' }, 'Best with keyboard & mouse · v' + VERSION + (BUILD.commit !== 'dev' ? ' (' + BUILD.commit + ')' : '')),
+      el('div', { class: 'spin' }, Touch.coarse() ? 'TAP TO START' : 'CLICK OR PRESS ANY KEY TO START'),
+      el('div', { class: 'small' }, (Touch.coarse() ? 'Touch controls ready · keyboard & mouse also supported · v' : 'Best with keyboard & mouse · touch supported · v') + VERSION + (BUILD.commit !== 'dev' ? ' (' + BUILD.commit + ')' : '')),
       Input.embedded ? this.standaloneBox() : '');
     const go = e => {
       if (e && e.type === 'keydown' && (e.ctrlKey || e.metaKey || e.altKey)) return;
@@ -4514,7 +4547,7 @@ const UI = {
   // ------------------------------------------------------------------ in-game transitions
   enterGame() {
     Game.demo = false; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame';
-    this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, Input.freeLook ? 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause' : 'Click to capture the mouse  ·  ESC to pause'));
+    this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, Touch.active() ? 'Left thumb: move  ·  drag on the right: look  ·  II pauses' : Input.freeLook ? 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause' : 'Click to capture the mouse  ·  ESC to pause'));
     Input.lock();
   },
   showPause() {
@@ -4583,6 +4616,9 @@ const UI = {
         el('h3', {}, 'Feedback'), slider('Screen shake', 'shake', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'), slider('Damage screen effects', 'dmgFx', 0, 1, 0.05, v => v ? Math.round(v * 100) + '%' : 'Off'), check('Damage direction indicators', 'hurtDir'), check('Head bob', 'headBob'), check('Hit-stop', 'hitstop'), check('Damage numbers', 'dmgNumbers'), check('Crosshair', 'crosshair'), check('Minimap', 'minimap'),
         el('h3', {}, 'Audio'), slider('Master volume', 'master', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Effects', 'sfx', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Music', 'music', 0, 1, 0.05, v => Math.round(v * 100) + '%'),
         el('h3', {}, 'Controls'), slider('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), slider('Keyboard turn speed', 'keyTurn', 1, 8, 0.1, v => v.toFixed(1)));
+      const tm = el('div', { class: 'row' }, el('b', {}, 'Touch controls: ')); for (const [v, l] of [['auto', 'AUTO'], ['on', 'ON'], ['off', 'OFF']]) tm.append(this.btn(l, () => { s.touchUi = v; this.saveSettings(); rerender(); }, 'small' + (s.touchUi === v ? ' on' : '')));
+      body.append(el('h3', {}, 'Touchscreen'), tm, el('p', { class: 'hint' }, 'AUTO shows on-screen controls when you touch the screen and hides them when you use a keyboard or mouse.'),
+        slider('Touch look speed', 'touchSens', 0.3, 3, 0.05, v => v.toFixed(2)), slider('Touch button size', 'touchSize', 0.7, 1.4, 0.05, v => Math.round(v * 100) + '%'));
       const kb = el('div', { class: 'keys' });
       const names = { forward: 'Move forward', back: 'Move back', left: 'Strafe left', right: 'Strafe right', primary: 'Primary attack', secondary: 'Secondary', q: 'Special 1 (Q)', e: 'Special 2 (E)', r: 'Utility / energy (R)', domain: 'Domain / Ultimate', guard: 'Defense', dash: 'Dash', dodge: 'Dodge', interact: 'Interact', turnL: 'Turn left', turnR: 'Turn right', pause: 'Pause', panel: 'Training panel' };
       for (const [a, label] of ACTIONS) {
@@ -4666,6 +4702,109 @@ const UI = {
 function alertBox(msg) { UI.toastNow(msg, '#fff'); }
 
 
+// ---- touch.js ----
+// ===== touch.js — touchscreen controls: virtual joystick, drag-to-look, action buttons. Auto-detected; never active for keyboard/mouse play =====
+// Touch drives the same Input actions as keys (Input.vdown / vpressed / vreleased) plus an analog move vector (Input.tmove)
+// and look deltas (Input.mdx), so the game logic does not know whether it is being played by touch or keyboard.
+const TOUCH_BTNS = [ // [action, label, css class]
+  ['primary', 'ATK', 'big'], ['secondary', 'SEC', ''], ['q', 'Q', ''], ['e', 'E', ''], ['r', 'R', ''],
+  ['guard', 'GRD', ''], ['dash', 'DASH', ''], ['dodge', 'DODGE', ''], ['domain', 'DOMAIN', 'dom'], ['interact', 'USE', 'small'],
+];
+const TOUCH_SLOT = { primary: 'primary', secondary: 'secondary', q: 'q', e: 'e', r: 'r', guard: 'g', domain: 'f' };
+const Touch = {
+  usingTouch: false, shown: false, root: null, joy: null, knob: null, btns: {}, ptr: new Map(), uiT: 0, lastTouch: -1e9,
+  coarse() { try { return matchMedia('(pointer: coarse)').matches && !matchMedia('(hover: hover)').matches; } catch (e) { return false; } },
+  supported() { return 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0; },
+  init() {
+    this.usingTouch = this.coarse();
+    const root = this.root = el('div', { id: 'touch' });
+    this.joy = el('div', { class: 'tjoy' }, this.knob = el('div', { class: 'tknob' }));
+    const pad = el('div', { class: 'tpad' });
+    for (const [act, label, cls] of TOUCH_BTNS) { const b = el('div', { class: 'tbtn ' + cls + ' a-' + act, 'data-act': act }, el('span', {}, label)); this.btns[act] = b; pad.append(b); }
+    const pause = el('div', { class: 'tbtn tsys tpause', 'data-sys': 'pause' }, el('span', {}, 'II'));
+    const panel = el('div', { class: 'tbtn tsys tpanel', 'data-sys': 'panel' }, el('span', {}, '☰'));
+    root.append(this.joy, pad, pause, panel); document.body.append(root);
+    root.addEventListener('pointerdown', e => this.down(e), { passive: false });
+    root.addEventListener('pointermove', e => this.move(e), { passive: false });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) root.addEventListener(t, e => this.up(e));
+    root.addEventListener('contextmenu', e => e.preventDefault());
+    // switch automatically: any real touch shows the controls; keyboard or real mouse movement hides them again (Auto mode)
+    window.addEventListener('touchstart', () => { this.lastTouch = performance.now(); if (!this.usingTouch) { this.usingTouch = true; Input.unlock(); } }, { passive: true, capture: true });
+    window.addEventListener('keydown', e => { if (!e.repeat && Settings.s.touchUi === 'auto' && this.usingTouch && performance.now() - this.lastTouch > 800 && !/^Audio|^Media/.test(e.code)) this.usingTouch = false; }, true);
+    window.addEventListener('mousemove', e => { if (Settings.s.touchUi === 'auto' && this.usingTouch && (e.movementX || e.movementY) && performance.now() - this.lastTouch > 1500 && !e.sourceCapabilities?.firesTouchEvents) this.usingTouch = false; });
+    // no pinch-zoom / double-tap zoom / long-press menus while playing (menus still scroll normally)
+    for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+    document.addEventListener('touchmove', e => { if (this.shown || (e.touches && e.touches.length > 1)) e.preventDefault(); }, { passive: false });
+    document.addEventListener('dblclick', e => { if (this.shown) e.preventDefault(); }, { passive: false });
+  },
+  active() { const m = Settings.s.touchUi; return m === 'on' || (m !== 'off' && this.usingTouch); },
+  // ---- pointer handling (multi-touch: each pointer owns one role: joystick, look, or a button) ----
+  down(e) {
+    if (e.pointerType === 'mouse' && Settings.s.touchUi !== 'on') return;
+    e.preventDefault(); this.lastTouch = performance.now();
+    const b = e.target.closest && e.target.closest('.tbtn');
+    try { this.root.setPointerCapture(e.pointerId); } catch (er) { }
+    if (b && b.dataset.sys) { if (b.dataset.sys === 'pause' && Game.active && !Game.over) Game.pause(true); else if (b.dataset.sys === 'panel' && Game.mode && Game.mode.id === 'training') UI.trainingPanel(); return; }
+    if (b) { const act = b.dataset.act; Input.vdown.add(act); Input.vpressed.add(act); b.classList.add('on'); this.ptr.set(e.pointerId, { role: 'btn', act, el: b, x: e.clientX, y: e.clientY, look: act === 'primary' }); return; }
+    const W = innerWidth;
+    if (e.clientX < W * 0.42 && ![...this.ptr.values()].some(p => p.role === 'joy')) {
+      this.ptr.set(e.pointerId, { role: 'joy', x0: e.clientX, y0: e.clientY });
+      this.joy.style.left = e.clientX + 'px'; this.joy.style.top = e.clientY + 'px'; this.joy.classList.add('on'); this.knob.style.transform = '';
+      return;
+    }
+    this.ptr.set(e.pointerId, { role: 'look', x: e.clientX, y: e.clientY });
+  },
+  move(e) {
+    const p = this.ptr.get(e.pointerId); if (!p) return; e.preventDefault();
+    if (p.role === 'joy') {
+      const R = this.joyR(); let dx = e.clientX - p.x0, dy = e.clientY - p.y0; const d = Math.hypot(dx, dy);
+      if (d > R) { dx *= R / d; dy *= R / d; }
+      this.knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      const m = Math.min(1, d / R); const k = m < 0.18 ? 0 : (m - 0.18) / 0.82 / Math.max(1e-6, m); // dead zone, then linear
+      Input.tmove.s = dx / R * k; Input.tmove.f = -dy / R * k;
+    } else if (p.role === 'look' || (p.role === 'btn' && p.look)) {
+      const dx = e.clientX - p.x; p.x = e.clientX; p.y = e.clientY;
+      if (!Game.paused) Input.mdx += dx * 2.4 * (Settings.s.touchSens || 1) / Math.max(0.2, Settings.s.sens || 1);
+    }
+  },
+  up(e) {
+    const p = this.ptr.get(e.pointerId); if (!p) return; this.ptr.delete(e.pointerId);
+    if (p.role === 'joy') { Input.tmove.f = 0; Input.tmove.s = 0; this.joy.classList.remove('on'); }
+    if (p.role === 'btn') { if (![...this.ptr.values()].some(q => q.act === p.act)) { Input.vdown.delete(p.act); Input.vreleased.add(p.act); p.el.classList.remove('on'); } }
+  },
+  joyR() { return Math.max(40, Math.min(innerWidth, innerHeight) * 0.13 * (Settings.s.touchSize || 1)); },
+  release() { for (const [, p] of this.ptr) if (p.el) p.el.classList.remove('on'); this.ptr.clear(); Input.vdown.clear(); Input.tmove.f = Input.tmove.s = 0; this.joy.classList.remove('on'); },
+  // ---- per frame: show/hide, labels, cooldowns ----
+  update(dt) {
+    if (!this.root) return;
+    const G = Game, want = this.active() && G.active && !G.paused && !G.over && !G.uiOpen && !!G.player;
+    if (want !== this.shown) {
+      this.shown = want; this.root.classList.toggle('on', want); document.body.classList.toggle('touchgame', want);
+      if (!want) this.release(); else { this.relabel(); if (innerHeight > innerWidth) UI.notice('portrait', 'Tip: turn your device sideways for a bigger view.', '#9cf', 6); }
+    }
+    document.body.classList.toggle('touchui', this.active());
+    if (!want) return;
+    this.root.style.setProperty('--ts', Settings.s.touchSize || 1);
+    this.uiT -= dt; if (this.uiT > 0) return; this.uiT = 0.1;
+    const p = G.player; if (!p || !p.k) return;
+    if (this.kitId !== p.kit.id) this.relabel();
+    for (const act in TOUCH_SLOT) {
+      const b = this.btns[act], slot = TOUCH_SLOT[act], ab = p.k[slot]; if (!b) continue;
+      if (act === 'domain') { const ready = Domains.ready ? Domains.ready(p) : true; b.classList.toggle('ready', !!ready); b.style.setProperty('--cd', ready ? 0 : 1); continue; }
+      const cd = p.cd[slot] || 0, max = ab ? (ab.cd || 0.3) * (p.mods ? p.mods.cdMul : 1) : 1;
+      b.style.setProperty('--cd', cd > 0 && max > 0 ? clamp(cd / max, 0, 1) : 0);
+      const cost = ab && ab.cost ? ab.cost * (p.mods ? p.mods.costMul : 1) : 0; b.classList.toggle('lowen', p.maxEn > 0 && cost > p.en);
+    }
+    this.root.querySelector('.tpanel').style.display = G.mode && G.mode.id === 'training' ? '' : 'none';
+  },
+  relabel() {
+    const p = Game.player; if (!p || !p.kit) return; this.kitId = p.kit.id;
+    for (const act in TOUCH_SLOT) { const ab = p.k[TOUCH_SLOT[act]], b = this.btns[act]; if (!b) continue; b.style.display = ab || act === 'guard' ? '' : 'none';
+      if (ab && act !== 'primary' && act !== 'domain') { const w = ab.name.split(/[\s:'-]+/).filter(Boolean); b.firstChild.textContent = act === 'guard' ? 'GRD' : (w.length > 1 ? w[0][0] + w[1][0] : ab.name.slice(0, 2)).toUpperCase(); b.title = ab.name; } }
+  },
+};
+
+
 // ---- main.js ----
 // ===== main.js — boot, game loop, player controller and per-actor simulation =====
 const Main = {
@@ -4679,7 +4818,7 @@ const Main = {
     const steps = [['Carving walls…', () => genTextures()], ['Painting skies…', () => genSkies()], ['Summoning curses…', () => genSprites()]];
     for (let i = 0; i < CHARACTERS.length; i += 5) steps.push(['Awakening sorcerers… ' + Math.min(30, i + 5) + '/30', () => { for (const ch of CHARACTERS.slice(i, i + 5)) genCharacterSprites(ch); }]);
     steps.push(['Raising the throne…', () => { const sv = ENEMIES.sovereign; SPR.sovereign = { frames: makeFrames(48, 64, humanoidDraw(sv.vis), { cast: 1, block: 1 }), scale: 1.6, fly: 0, blood: '#5a2a8a' }; }]);
-    steps.push(['Opening the gate…', () => UI.init()]);
+    steps.push(['Opening the gate…', () => { UI.init(); Touch.init(); }]);
     let i = 0; const fill = document.getElementById('bootfill'), msg = document.getElementById('bootmsg');
     const next = () => {
       if (i >= steps.length) { this.ready = true; this.last = performance.now(); const b = document.getElementById('boot'); if (b) { b.classList.add('done'); setTimeout(() => b.remove(), 500); } requestAnimationFrame(t => this.loop(t)); return; }
@@ -4701,7 +4840,7 @@ const Main = {
   },
   guessPreset() {
     const cores = navigator.hardwareConcurrency || 4; const mem = navigator.deviceMemory || 4;
-    if (/CrOS/.test(navigator.userAgent) || cores <= 2 || mem <= 2) return 'low'; if (cores >= 8 && mem >= 8) return 'high'; return 'medium';
+    if (/CrOS/.test(navigator.userAgent) || cores <= 2 || mem <= 2 || Touch.coarse()) return 'low'; // Chromebooks, phones and tablets if (cores >= 8 && mem >= 8) return 'high'; return 'medium';
   },
   loop(now) {
     requestAnimationFrame(t => this.loop(t));
@@ -4726,7 +4865,7 @@ const Main = {
     } else if (!G.active && G.over) this.updateIdle(dt);
     Render.frame(G.player, dt);
     HUD.draw(dt);
-    UI.tick(dt);
+    UI.tick(dt); Touch.update(dt);
   },
   updateIdle(dt) { // world keeps animating behind results screen
     const G = Game; G.shake = Math.max(0, G.shake - dt * 3); updateParticles(dt);
@@ -4777,10 +4916,10 @@ const Main = {
     p.a = normAng(p.a + Input.mdx * 0.0022 * s.sens + ((Input.is('turnR') ? 1 : 0) - (Input.is('turnL') ? 1 : 0)) * s.keyTurn * dt);
     if (Input.freeLook && !Input.locked && Input.over) { const e = Input.mx < 0.1 ? -(0.1 - Input.mx) / 0.1 : Input.mx > 0.9 ? (Input.mx - 0.9) / 0.1 : 0; p.a = normAng(p.a + e * s.keyTurn * 1.2 * dt); } // edge-turn when the mouse can't be captured
     // movement intent
-    let f = (Input.is('forward') ? 1 : 0) - (Input.is('back') ? 1 : 0), st = (Input.is('right') ? 1 : 0) - (Input.is('left') ? 1 : 0);
+    let f = (Input.is('forward') ? 1 : 0) - (Input.is('back') ? 1 : 0) + Input.tmove.f, st = (Input.is('right') ? 1 : 0) - (Input.is('left') ? 1 : 0) + Input.tmove.s;
     if (p.st.confuse) { f = -f; st = -st; }
     const ca = Math.cos(p.a), sa = Math.sin(p.a);
-    let mx = ca * f - sa * st, my = sa * f + ca * st; const L = Math.hypot(mx, my); if (L > 0) { mx /= L; my /= L; }
+    let mx = ca * f - sa * st, my = sa * f + ca * st; const L = Math.hypot(mx, my); if (L > 0) { const mag = Math.min(1, L); mx = mx / L * mag; my = my / L * mag; } // keys: full speed; touch stick: analog
     const stunned = isStunned(p);
     if (p.dashT > 0 || p.dodgeT > 0) { mx = Math.cos(p.dashDir); my = Math.sin(p.dashDir); }
     p.moveX = stunned ? 0 : mx; p.moveY = stunned ? 0 : my;
