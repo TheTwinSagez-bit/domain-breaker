@@ -1,0 +1,93 @@
+// ===== config.js — settings, presets, key bindings, input =====
+const PRESETS = {
+  low: { renderW: 320, floorTex: false, particles: 0.35, lighting: false, sky: false, fpsCap: 30 },
+  medium: { renderW: 426, floorTex: true, particles: 0.7, lighting: true, sky: true, fpsCap: 60 },
+  high: { renderW: 640, floorTex: true, particles: 1, lighting: true, sky: true, fpsCap: 60 },
+};
+const ACTIONS = [
+  ['forward', 'Move forward'], ['back', 'Move back'], ['left', 'Strafe left'], ['right', 'Strafe right'],
+  ['primary', 'Primary attack'], ['secondary', 'Secondary attack'], ['q', 'Special technique 1'], ['e', 'Special technique 2'],
+  ['r', 'Focus / utility'], ['domain', 'Domain expansion'], ['guard', 'Defensive ability'], ['dash', 'Dash'], ['dodge', 'Dodge'],
+  ['interact', 'Interact'], ['turnL', 'Turn left (keys)'], ['turnR', 'Turn right (keys)'], ['pause', 'Pause'], ['panel', 'Training panel'],
+];
+const DEFAULT_KEYS = {
+  forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA'], right: ['KeyD'],
+  primary: ['Mouse0', 'KeyJ'], secondary: ['Mouse2', 'KeyK'], q: ['KeyQ'], e: ['KeyE'], r: ['KeyR'],
+  domain: ['KeyF'], guard: ['KeyG', 'KeyL'], dash: ['ShiftLeft', 'ShiftRight'], dodge: ['Space'], interact: ['KeyT'],
+  turnL: ['ArrowLeft'], turnR: ['ArrowRight'], pause: ['Escape', 'KeyP'], panel: ['Tab'],
+};
+const DEFAULT_SETTINGS = {
+  preset: 'medium', renderW: 426, floorTex: true, particles: 0.7, lighting: true, sky: true, fpsCap: 60,
+  fov: 70, sens: 1.0, keyTurn: 2.6, master: 0.8, sfx: 0.85, music: 0.45, shake: 1.0, showFps: false,
+  dmgNumbers: true, crosshair: true, minimap: true, difficulty: 'normal', headBob: true, hitstop: true,
+  keys: null,
+};
+const Settings = {
+  s: null,
+  init(saved) {
+    this.s = Object.assign({}, DEFAULT_SETTINGS, saved || {});
+    const k = {};
+    for (const a in DEFAULT_KEYS) k[a] = (this.s.keys && this.s.keys[a]) ? this.s.keys[a].slice() : DEFAULT_KEYS[a].slice();
+    this.s.keys = k;
+  },
+  applyPreset(p) {
+    Object.assign(this.s, PRESETS[p]); this.s.preset = p;
+  },
+  get(k) { return this.s[k]; },
+};
+const DIFFICULTY = {
+  easy: { name: 'Easy', dmgIn: 0.6, dmgOut: 1.2, enemyHp: 0.8, aiSkill: 0.35, score: 0.75 },
+  normal: { name: 'Normal', dmgIn: 1.0, dmgOut: 1.0, enemyHp: 1.0, aiSkill: 0.6, score: 1 },
+  hard: { name: 'Hard', dmgIn: 1.35, dmgOut: 0.95, enemyHp: 1.25, aiSkill: 0.8, score: 1.5 },
+  nightmare: { name: 'Nightmare', dmgIn: 1.8, dmgOut: 0.9, enemyHp: 1.5, aiSkill: 1.0, score: 2.2 },
+};
+
+// ---------- input ----------
+const Input = {
+  down: new Set(), pressed: new Set(), released: new Set(), mdx: 0, mdy: 0, locked: false, canvas: null,
+  listeners: [], rebinding: null, anyKey: null,
+  init(canvas) {
+    this.canvas = canvas;
+    const onKey = (e, isDown) => {
+      const code = e.code;
+      if (this.rebinding && isDown) { e.preventDefault(); const cb = this.rebinding; this.rebinding = null; cb(code); return; }
+      if (isDown) { if (!this.down.has(code)) this.pressed.add(code); this.down.add(code); if (this.anyKey) this.anyKey(code, e); }
+      else { this.down.delete(code); this.released.add(code); }
+      if (Game.active && (code === 'Tab' || code === 'Space' || code.startsWith('Arrow') || (code === 'KeyF' && e.ctrlKey === false))) e.preventDefault();
+    };
+    window.addEventListener('keydown', e => onKey(e, true));
+    window.addEventListener('keyup', e => onKey(e, false));
+    window.addEventListener('blur', () => { this.down.clear(); });
+    const mcode = b => 'Mouse' + b;
+    canvas.addEventListener('mousedown', e => {
+      if (this.rebinding) { const cb = this.rebinding; this.rebinding = null; cb(mcode(e.button)); return; }
+      if (Game.active && !this.locked && !Game.paused) this.lock();
+      const c = mcode(e.button); if (!this.down.has(c)) this.pressed.add(c); this.down.add(c);
+    });
+    window.addEventListener('mouseup', e => { const c = mcode(e.button); this.down.delete(c); this.released.add(c); });
+    window.addEventListener('mousedown', e => {
+      if (this.rebinding && e.target.closest && e.target.closest('.rebind-target')) { e.preventDefault(); const cb = this.rebinding; this.rebinding = null; cb(mcode(e.button)); }
+    });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('mousemove', e => { if (this.locked) { this.mdx += e.movementX || 0; this.mdy += e.movementY || 0; } });
+    document.addEventListener('pointerlockchange', () => {
+      const was = this.locked;
+      this.locked = document.pointerLockElement === canvas;
+      if (was && !this.locked && Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true);
+    });
+  },
+  lock() { try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } },
+  unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
+  is(action) { const ks = Settings.s.keys[action]; for (let i = 0; i < ks.length; i++) if (this.down.has(ks[i])) return true; return false; },
+  hit(action) { const ks = Settings.s.keys[action]; for (let i = 0; i < ks.length; i++) if (this.pressed.has(ks[i])) return true; return false; },
+  up(action) { const ks = Settings.s.keys[action]; for (let i = 0; i < ks.length; i++) if (this.released.has(ks[i])) return true; return false; },
+  endFrame() { this.pressed.clear(); this.released.clear(); this.mdx = 0; this.mdy = 0; },
+};
+function keyName(code) {
+  if (!code) return '—';
+  if (code === 'Mouse0') return 'LMB'; if (code === 'Mouse2') return 'RMB'; if (code === 'Mouse1') return 'MMB';
+  if (code.startsWith('Mouse')) return 'M' + code.slice(5);
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  return ({ ShiftLeft: 'SHIFT', ShiftRight: 'RSHIFT', Space: 'SPACE', Escape: 'ESC', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ControlLeft: 'CTRL', AltLeft: 'ALT', Tab: 'TAB', Enter: 'ENTER' })[code] || code;
+}
