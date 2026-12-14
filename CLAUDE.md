@@ -1,7 +1,7 @@
 # CLAUDE.md — contributor / agent guide
 
 ## What this is
-Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30 data-driven sorcerers, a domain-clash system and five modes. Status: **v1.2.0** live (merged in PR #1, commit `0cbde4a`; v1.1.0 rollback snapshot in `releases/`) — deployed to GitHub Pages from `main` by `.github/workflows/deploy.yml` (https://thetwinsagez-bit.github.io/domain-breaker/); all automated tests pass.
+Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30 data-driven sorcerers, a domain-clash system and five modes. Status: **v1.2.0** in production (PR #1, merge commit `0cbde4a`, 2026-12-14; v1.1.0 = `8a46f0e`, rollback snapshot in `releases/`; open issues in KNOWN_ISSUES.md) — deployed to GitHub Pages from `main` by `.github/workflows/deploy.yml` (https://thetwinsagez-bit.github.io/domain-breaker/); all automated tests pass.
 
 ## Ground rules
 - Plain classic scripts sharing one global scope — **no ES modules, no bundler, no runtime dependencies** (must run from `file://`).
@@ -46,7 +46,8 @@ Stepped simulations: headless focus/pointer-lock events can set `Game.paused`; l
 
 ## Continuation notes (for the next session)
 Everything in the original directive is implemented and tested except what ROADMAP.md marks 🟡/⬜. Highest-value next steps:
-0. Human verification of v1.2.0 (TESTING.md manual checklist): real touch devices, live Google Sites page, Chapter 2 by hand. Never merge to `main` without the owner's approval.
+0. Human verification of v1.2.0 with ACCEPTANCE_TESTING.md; triage results into KNOWN_ISSUES.md. The proposed v1.3.0 plan is in ROADMAP.md: **do not start it without the owner's approval**. Never merge to `main` without the owner's approval.
+   Release tags `v1.1.0` (`8a46f0e`) and `v1.2.0` (`0cbde4a`) must be created by the owner: automated sessions are refused tag pushes and the Releases API. Rollback steps: DEPLOYMENT.md.
 1. Human playtest notes → balance (per-fighter damage numbers live in `characters.js`; enemy stats in `enemies.js`; global sorc-vs-sorc scale in `hit()` in `world.js`).
 2. Real-hardware performance pass on a Chromebook (Low preset). Hot path: `Render.frame` floor casting.
 3. Replace provisional fighter names before any public release (data-only change).

@@ -16,7 +16,8 @@ Status key: ✅ done and covered by automated tests · 🟡 done, needs human ve
 | v0.9 | Balance pass (duel TTK, Rift Flash timing, AI pacing), UI polish | ✅ (first pass) |
 | v1.0 | Docs, release notes, IP notes | ✅ |
 | v1.1 | GitHub Pages CI/CD, loading screen, start splash, embed (Google Sites) support, adaptive resolution | ✅ (automated); 🟡 live Google Sites embed needs a human check |
-| v1.2 | Settings crash fix + save hardening, damage/hazard feedback, Chapter 2 Shellback fix, turning/buffering, quit confirmation, notice placement, touch controls, QA/soak tests | ✅ (automated/simulated); 🟡 real touch devices, live Google Sites, hand-played Chapter 2 |
+| v1.2 | Settings crash fix + save hardening, damage/hazard feedback, Chapter 2 Shellback fix, turning/buffering, quit confirmation, notice placement, touch controls, QA/soak tests | ✅ **in production** (commit `0cbde4a`, 2026-12-14; automated/simulated); 🟡 real touch devices, live Google Sites, hand-played Chapter 2: see ACCEPTANCE_TESTING.md |
+| v1.3 | *Proposed, not started:* see below | ⬜ |
 
 ## Feature checklist
 - ✅ 30 playable fighters, each with 7 abilities + passive + domain/ultimate; all exercised by `tests/smoke.js`
@@ -35,6 +36,22 @@ Status key: ✅ done and covered by automated tests · 🟡 done, needs human ve
 - ✅ Directional damage indicators, damage-source readout, hazard warnings, damage screen-effect setting (v1.2)
 - ✅ Quit/restart confirmation, dismissible notices (v1.2)
 - ⬜ Final, non-derivative character names (required before public release — see README)
+
+## Proposed v1.3.0 roadmap (not started; needs the owner's approval)
+Theme: **verify, harden and polish what exists** (driven by the v1.2.0 acceptance results), plus one input addition. No roster expansion or new game systems. Each milestone ends with its own tests and a commit; the release goes through a PR and the owner's approval as in v1.2.
+
+| # | Milestone | Scope | Done when |
+|---|---|---|---|
+| 1 | **Acceptance triage** | Collect results from [ACCEPTANCE_TESTING.md](ACCEPTANCE_TESTING.md) (real phones/tablets, live Google Sites, Chromebook FPS, Chapter 2 by hand, audio, Firefox/Safari). Turn each failure into an issue with a severity. | Every P1 row has a result; issues filed and prioritised with the owner. |
+| 2 | **Fix confirmed bugs** | KNOWN_ISSUES B1 (Survival death counted as a win), B2 (keyboard key names shown to touch players), B3 (keep a backup copy of a corrupt save), B4 (Esc within 300 ms of capture), B5 (buffer dash/dodge/domain); plus whatever milestone 1 finds (iOS zoom/gesture handling is the likeliest). | Regression test per fix; all suites green. |
+| 3 | **CI maintenance** | Move GitHub Actions to Node-24-based action versions; keep Playwright pinned; optional: automate tag creation in the deploy workflow (`v$VERSION` on successful deploy) so tags never go missing again. | Deploy log free of deprecation warnings; tag created by CI on the next release. |
+| 4 | **Low-end performance** | Use real Chromebook/phone FPS from milestone 1. Candidates: cap or merge Brood spawns at high live-enemy counts (needs a balance decision), cheaper floor casting on Low (half-res floor / row skipping), throttle HUD gradients. Re-measure with `tests/abbench.js`. | Low preset ≥30 FPS in the worst Survival scene on the reference Chromebook (owner to name the device). |
+| 5 | **Gamepad support** | Gamepad API mapped onto the existing `Input` actions (the same path touch uses): sticks for move/look, buttons for all actions, rebindable, auto-detected, menu navigation. Long-standing ⬜ item. | Automated test with a mocked `navigator.getGamepads`; human test on an Xbox/PlayStation controller. |
+| 6 | **Accessibility pass** | Colour-blind-safe option for hazard floors and damage indicators (shape/pattern, not colour only), text-size option for HUD messages, "reduce flashing" preset combining existing settings. | Settings exist, persist, and are covered by tests. |
+| 7 | **Firefox & Safari in CI** | Add Playwright Firefox and WebKit runs for the core suites (smoke, settings, ui, touch). | Green on all three engines or documented exceptions. |
+| 8 | **Release v1.3.0** | Version bump, changelog, docs, acceptance checklist update, PR, owner approval, deploy, tags. | Deployed and verified; tags present. |
+
+**Decisions needed from the owner before starting:** (a) which acceptance failures are in scope; (b) the reference low-end device and FPS target; (c) whether Brood spawn caps (a gameplay/balance change) are acceptable; (d) whether gamepad is wanted in 1.3 or later; (e) timing of the separate character-name / IP review, which must happen before any wider public promotion.
 
 ## Ideas after 1.0
 - Gamepad (Gamepad API)

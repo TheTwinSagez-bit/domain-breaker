@@ -1,6 +1,6 @@
 # Domain Breaker 1.2.0 — Release Notes
 
-**Performance, Stability & Accessibility Update.** Play at https://thetwinsagez-bit.github.io/domain-breaker/ (after this release is merged and deployed), or offline from the in-game *Download Game* screen.
+**Performance, Stability & Accessibility Update.** Live at https://thetwinsagez-bit.github.io/domain-breaker/ since 2026-12-14 (commit `0cbde4a`), or offline from the in-game *Download Game* screen.
 
 ## Highlights
 - **Settings no longer crash** (the reported `reading 'map'` error); old or damaged saves load safely and keep every valid setting.
@@ -21,6 +21,7 @@
 - Chromium is the only browser covered by automated tests (no Firefox/Safari automation).
 - No gamepad support.
 - Character names and IP review are outside this release (see README).
+- Full list of open issues: KNOWN_ISSUES.md. Manual acceptance checklist: ACCEPTANCE_TESTING.md.
 
 ---
 

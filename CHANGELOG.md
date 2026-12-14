@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.2.0 — 2026-12-14
+## 1.2.0 — 2026-12-14 (production)
+**Released to production 2026-12-14 18:28 UTC**: PR #1, merge commit `0cbde4a`, *Deploy to GitHub Pages* run 49360165568 (all tests and deploy green). Tag `v1.2.0` → `0cbde4a` (to be created by the owner; see DEPLOYMENT.md). Known issues: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
 Performance, stability & accessibility update (Development Order 001). No characters, names, portraits, lore, terminology, chapters, modes or achievements were changed or removed.
 
 ### Fixed
@@ -33,6 +35,8 @@ Performance, stability & accessibility update (Development Order 001). No charac
 - Build is ~459 KiB (+24 KiB, +5.6 %; gzip 131 → 139 KB) for the touch layer, new feedback and settings.
 
 ## 1.1.0 — 2026-12-14
+Commit `8a46f0e` (tag `v1.1.0`, to be created by the owner). Preserved for rollback as `releases/DomainBreaker-v1.1.0.html`.
+
 Web deployment release.
 
 ### Added

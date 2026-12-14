@@ -28,6 +28,11 @@ bash tests/run-all.sh
 
 Helper scripts for manual investigation: `tests/boot.js` (boot + screenshot), `tests/shot.js` (run JS then screenshot), `tests/sim.js` (deterministic stepped simulation with logging), `tests/dmgsources.js <chapter> <fighter> <seconds>` (per-source damage taken by an autopilot in a campaign chapter), `tests/bench.js [builds…]` (per-preset frame cost, heap, size), `tests/abbench.js <buildA> <buildB>` (interleaved A/B renderer benchmark — use this to compare builds; it is much less noisy).
 
+### Production verification (v1.2.0, 2026-12-14)
+- *Deploy to GitHub Pages* run 49360165568 for merge commit `0cbde4a`: `build-test` ran the full suite (all ✅) and the embed test against the assembled `_site/` reported `version 1.2.0`, `build 0cbde4a`; `deploy` ✅; the GitHub Pages deployment status is `success` at https://thetwinsagez-bit.github.io/domain-breaker/.
+- The build container cannot reach github.io, so the live URL and the live Google Sites page were **not** loaded from here: confirm them with ACCEPTANCE_TESTING.md §0 and §4.
+- Rollback compatibility (v1.2.0 save → v1.1.0 snapshot): progress, remapped keys and settings load with 0 load errors and v1.2 export codes import; v1.1.0's Settings crash reappears as expected. See DEPLOYMENT.md → Rollback.
+
 ### Latest results (v1.2.0 build)
 
 `tests/run-all.sh` — **ALL TESTS PASSED** locally (headless Chromium in the build container) and in GitHub Actions CI:
@@ -90,6 +95,9 @@ Measured in **headless Chromium on the build container (4 vCPU, no GPU)**, per f
 The headless browser's own frame rate is limited by software compositing in the container and is **not** representative. **Real-hardware performance (including low-spec Chromebooks) has NOT been measured.** The Low preset is designed for that target; please test on real hardware and report.
 
 ## Manual test checklist (needs a human with mouse, speakers and real hardware)
+
+The full, prioritised acceptance checklist for v1.2.0 is **[ACCEPTANCE_TESTING.md](ACCEPTANCE_TESTING.md)**; open issues are in **[KNOWN_ISSUES.md](KNOWN_ISSUES.md)**. Short version:
+
 - [ ] Pointer lock capture/release, mouse feel at default sensitivity
 - [ ] Audio mix: SFX/music volumes, music per theme, domain music override
 - [ ] Full campaign playthrough on Normal by hand (navigation, difficulty curve)

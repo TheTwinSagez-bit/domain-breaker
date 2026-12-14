@@ -4,7 +4,7 @@ Retro first-person supernatural sorcery combat — a DOOM-style raycaster where 
 
 ## Play
 
-- **Online:** **https://thetwinsagez-bit.github.io/domain-breaker/** (GitHub Pages, deployed automatically from `main`).
+- **Online:** **https://thetwinsagez-bit.github.io/domain-breaker/** (GitHub Pages, deployed automatically from `main`). **Current production version: v1.2.0** (commit `0cbde4a`, 2026-12-14); see [CHANGELOG.md](CHANGELOG.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 - **Local:** open `index.html` (repo root) in Chrome, Edge or Firefox. No server, install or internet needed — `file://` works.
 - **Offline copy:** in the game choose **Download Game → Download DomainBreaker.html**, or take `dist/DomainBreaker.html`. It is one self-contained file (~450 KiB).
 - **Chromebook / older laptops:** Settings → Preset **LOW** (320×180 internal resolution, 30 FPS cap). The game picks a preset automatically on first launch.
@@ -42,6 +42,8 @@ Retro first-person supernatural sorcery combat — a DOOM-style raycaster where 
 
 ## Hosting & deployment
 
+- **Releases & rollback:** [DEPLOYMENT.md](DEPLOYMENT.md) covers production status, verification, release tags and step-by-step rollback to v1.1.0 (kept as `releases/DomainBreaker-v1.1.0.html`).
+
 - **GitHub Pages:** `.github/workflows/deploy.yml` runs on every push to `main` (i.e. every merged pull request): build → assemble `_site/` (`tools/site.js`) → full test suite incl. an HTTP/iframe embed test → publish. A failing test blocks the release. `version.json` on the site reports the deployed version and commit.
 - **CI:** `.github/workflows/ci.yml` runs the same tests on every pull request and on pushes to other branches.
 - **Google Sites:** Insert → **Embed** → **By URL** → paste `https://thetwinsagez-bit.github.io/domain-breaker/` → choose *Whole page*/resize to full width. Inside the embed the game works with keyboard, mouse and audio after one click; if the host blocks mouse capture it automatically switches to free-mouse look (screen edges keep turning, ←/→ turn) and shows an **Open full game ↗** button that opens the standalone page with full mouse capture, fullscreen and saves. See `DEPLOYMENT.md`.
@@ -59,7 +61,7 @@ bash tests/run-all.sh
 - Source lives in `src/*.js` as plain classic scripts sharing one global scope (no modules, so the game runs from `file://`). `tools/build.js` concatenates them with `src/style.css` into `index.html` and `dist/DomainBreaker.html`.
 - `dev.html` loads the source files directly for quick iteration (no build needed).
 - Tests use Playwright + Chromium (see `TESTING.md`).
-- Docs: `GAME_DESIGN.md`, `CHARACTERS.md` (generated), `TESTING.md`, `ROADMAP.md`, `CHANGELOG.md`, `RELEASE_NOTES.md`, `CLAUDE.md` (contributor/agent guide).
+- Docs: `GAME_DESIGN.md`, `CHARACTERS.md` (generated), `TESTING.md` (automated results), `ACCEPTANCE_TESTING.md` (manual checklist), `KNOWN_ISSUES.md`, `ROADMAP.md` (incl. proposed v1.3.0), `CHANGELOG.md`, `RELEASE_NOTES.md`, `DEPLOYMENT.md` (deploy, rollback, tags), `CLAUDE.md` (contributor/agent guide).
 
 ## Intellectual property — read before public distribution
 

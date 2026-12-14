@@ -1,0 +1,41 @@
+# Known issues & limitations: v1.2.0 (production)
+
+Confirmed by reading the code or from test/CI logs. **None are fixed in v1.2.0**; the release-finalization rule was "no gameplay changes". Severity: **High** blocks or misleads players · **Medium** noticeable · **Low** cosmetic or internal. Proposed fixes are scheduled in the v1.3.0 proposal in [ROADMAP.md](ROADMAP.md).
+
+## Unverified (needs a human; see ACCEPTANCE_TESTING.md)
+| Area | Risk | Severity |
+|---|---|---|
+| Touch controls on real iOS/Android devices | Only tested in Chromium's phone emulation. iOS Safari ignores `user-scalable=no` and handles some gestures differently; pinch/double-tap zoom may still be possible there. | High until tested |
+| Live Google Sites page | Embedding only tested with local iframes that mimic the Sites sandbox. | Medium |
+| Real-hardware frame rate (Chromebook, phones) | Only JavaScript cost in a headless container has been measured; no real FPS figures exist. | Medium |
+| Audio mix | No automated coverage at all. | Medium |
+| Firefox / Safari | Automated tests use Chromium only. | Medium |
+| Chapter 2 difficulty after the fix | Simulation shows the Shellback can now be flanked; whether the chapter *feels* fair needs a human. | Medium |
+
+## Bugs (confirmed, unfixed)
+| # | Issue | Where | Severity |
+|---|---|---|---|
+| B1 | Dying in **Endless Survival** is recorded as a *win*: it counts toward the fighter's mastery "wins", does not add to the Deaths statistic, and the results panel uses the victory style (title "OVERWHELMED"). Pre-existing since v1.0. | `SurvivalMode.onPlayerDeath` → `Modes.end({ win: true })` in `src/modes.js` | Low |
+| B2 | On touch, some on-screen text still names keyboard keys: Training's objective "press [TAB] for options", and "MASH [F]!" during a domain clash. | `src/modes.js` (Training objective), `src/hud.js` (clash prompt) | Low |
+| B3 | A corrupt save (unreadable JSON) starts a fresh profile and is **overwritten** at the next save; there is no copy kept for recovery. | `Store.load` in `src/util.js` | Low |
+| B4 | If the browser grants mouse capture and the player presses Esc within 300 ms, the game releases the mouse but does not pause (guard added for a headless-browser glitch). | `pointerlockchange` handler in `src/config.js` | Low |
+| B5 | Input buffering covers secondary/Q/E/R only; dash, dodge and domain presses made a moment too early are dropped. | `controlPlayer` in `src/main.js` | Low |
+
+## Limitations
+- **No gamepad support.**
+- **Fullscreen on iPhone:** Safari on iPhone does not offer the Fullscreen API; the button reports "not available". (iPad: untested.)
+- **Saves are per browser and per site:** the Google Sites embed and the standalone page keep separate saves (Export/Import moves them).
+- `CANONICAL_URL` (the "Open full game" fallback inside sandboxed embeds) is hard-coded to this repository's GitHub Pages address; a fork or a renamed repo must change it in `src/util.js`.
+- **Character names are provisional** and the intellectual-property review is still pending (outside this release; see README).
+
+## Performance concerns
+- **Survival late waves:** summoner curses (Brood) keep spawning, so later waves can hold 70+ live enemies (soak test, wave 8). JS cost stayed ~2 ms/frame on Low in the container, but this is the scene most likely to drop below 30 FPS on a low-spec Chromebook.
+- **Low preset + active domain** was 0.64 → 0.73 ms/frame in the A/B benchmark: within noise (±15 %) but the only figure that did not improve.
+- **File size** grew 5.6 % (445 → 470 KB raw, 131 → 139 KB gzip) in v1.2.0; still a single file with no dependencies.
+- The soak test's autopilot never expands a domain, so long sessions with many domains are covered only by the shorter smoke test.
+
+## Tooling / CI
+- GitHub Actions warns that `actions/checkout@v4`, `setup-node@v4`, `configure-pages@v5`, `upload-artifact@v4` (via upload-pages-artifact) and `deploy-pages@v4` target the deprecated **Node.js 20** runtime (currently forced onto Node 24). Update to the next major versions before GitHub removes Node 20; the deploy will fail when that happens.
+- Node prints `punycode` / `url.parse()` deprecation warnings during tests (from dependencies; harmless).
+- Headless-browser timing: pause-menu clicks must use coordinates (`tests/ui.js`, `tests/input.js`); a `locator.click` there was flaky in CI. Tests are stable now (3 consecutive green runs) but this is the most likely place for a future flake.
+- Release tags `v1.1.0` and `v1.2.0` could not be created by the automated session (see DEPLOYMENT.md → *Creating the release tags*).
