@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.2.0 — 2026-12-14
+Performance, stability & accessibility update (Development Order 001). No characters, names, portraits, lore, terminology, chapters, modes or achievements were changed or removed.
+
+### Fixed
+- **Settings crash** — `TypeError: Cannot read properties of undefined (reading 'map')` when opening Settings. `ACTIONS` holds `[id, label]` pairs but the key-binding loop used the whole pair as a key; it now destructures `[id, label]`.
+- Saved key bindings are validated: missing, malformed (strings, numbers, nulls, empty lists) or outdated entries fall back to `DEFAULT_KEYS`; unknown actions are dropped; wrong-typed settings fall back to defaults. Existing saves keep every valid value.
+- A corrupt save no longer disables saving for the whole session (it starts fresh and storage keeps working).
+- Pressing Esc to cancel a key rebind also closed the Settings screen.
+- **Chapter 2 rapid health loss** — investigated with `tests/dmgsources.js`: almost all damage comes from the **Shellback**, first met in Chapter 2 (16 damage + knockback, blocks 85% of frontal damage). Its intended counter is flanking (it turns slowly), but it snapped to face its target every time a swing landed, so its shell faced you again after each attack. It now keeps its slow facing. Circle-strafing one Shellback: v1.1.0 5.8 s / 6–17 damage taken → v1.2.0 3.6 s / 0. Head-on fights are unchanged. Toxic sludge (12 dps + poison) in the tunnels also gave no cue about what was hurting you (see Added).
+- Damage-over-time ticks (poison, sludge, burn…) flashed the whole screen red every tick.
+- Low preset: hazard floors used a single texel when flat-shaded, which made lava nearly black.
+
+### Added
+- **Damage feedback:** directional damage arcs + arrows (bigger for heavy hits; toggle in Settings), a "what hit me" readout above the portrait (`-14 Shellback`, `-5 Toxic sludge`, `-3 Poison (Spitter)`), a grey ring on the crosshair when a hit is blocked by a shell, and a one-time "strike their sides or back" hint.
+- **Damage screen effects** setting (0–100 %, Off) for flash and shake caused by damage; DoT ticks only tint faintly; flashes are shorter.
+- **Hazards:** damaging floors pulse; standing in one shows a coloured edge glow and "⚠ STANDING IN TOXIC SLUDGE — MOVE OFF IT".
+- **Keyboard turning:** faster default (2.6 → 3.4 rad/s), adjustable 1–8; saves still on the old default are moved to the new one.
+- **Input buffering:** a technique pressed during a cast or in the last 0.3 s of its cooldown fires as soon as it can.
+- **Quit/Restart confirmation** in the pause menu; Cancel or Esc returns to the paused run untouched. Esc also backs out of pause sub-menus.
+- **Touchscreen controls** (phones, tablets, touch Chromebooks): floating joystick, drag-to-look, attack (hold, drag to aim), secondary, Q, E, R, guard, dash, dodge, domain, interact, pause and training-panel buttons with cooldown/energy/domain-ready indicators, full multi-touch; automatic detection (and automatic hiding when you go back to keyboard/mouse); Settings → Touchscreen (Auto/On/Off, look speed, button size); portrait layout (view on top, controls below); no page scroll, pinch/double-tap zoom or long-press menus during play; phones and tablets start on the Low preset; "TAP TO START".
+- Embedded play: large **Open full game in a new tab ↗** button and the plain address on the splash; the link falls back to the public GitHub Pages address inside sandboxed/srcdoc embeds.
+- How to Play: touch controls, turn keys, "what is hurting me?" and Shellback tips.
+- Tests: `settings.js` (27 checks), `combat.js` (23), `ui.js` (12), `touch.js` (23, emulated Pixel 7 with CDP multi-touch), `qa.js` (14: clash, victory/defeat, achievements, mastery, character select, fullscreen, download), `soak.js` (long Survival run: heap, frame time, bounded arrays); balance/perf helpers `dmgsources.js`, `abbench.js`, `bench.js`.
+- `releases/DomainBreaker-v1.1.0.html` — the v1.1.0 production build preserved for rollback and comparison.
+
+### Changed
+- Mouse-capture and storage warnings moved from the top-right (they covered the score, timer and minimap) to the top-left, smaller, with ✕ and "Don't show again".
+- Without mouse capture the game keeps free-look and quietly retries capture on later clicks.
+- Floor renderer: domain-distance math only runs while a domain floor is visible and hazard lighting uses per-frame lookup tables (Render.frame median vs v1.1.0: Low −29 %, Medium −8 %, High −3 %; see TESTING.md).
+- Build is ~459 KiB (+24 KiB, +5.6 %; gzip 131 → 139 KB) for the touch layer, new feedback and settings.
+
 ## 1.1.0 — 2026-12-14
 Web deployment release.
 

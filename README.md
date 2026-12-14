@@ -6,8 +6,9 @@ Retro first-person supernatural sorcery combat — a DOOM-style raycaster where 
 
 - **Online:** **https://thetwinsagez-bit.github.io/domain-breaker/** (GitHub Pages, deployed automatically from `main`).
 - **Local:** open `index.html` (repo root) in Chrome, Edge or Firefox. No server, install or internet needed — `file://` works.
-- **Offline copy:** in the game choose **Download Game → Download DomainBreaker.html**, or take `dist/DomainBreaker.html`. It is one self-contained file (~420 KiB).
+- **Offline copy:** in the game choose **Download Game → Download DomainBreaker.html**, or take `dist/DomainBreaker.html`. It is one self-contained file (~450 KiB).
 - **Chromebook / older laptops:** Settings → Preset **LOW** (320×180 internal resolution, 30 FPS cap). The game picks a preset automatically on first launch.
+- **Phones & tablets:** open the online link and tap to start — on-screen touch controls appear automatically (landscape recommended; portrait works too).
 
 ## Features
 
@@ -17,14 +18,16 @@ Retro first-person supernatural sorcery combat — a DOOM-style raycaster where 
 - **Combat:** combos and finishers, **Rift Flash** precision strikes, guard/perfect parry, dash, dodge with i-frames, energy reinforcement, focus to recover energy, knockback and wall slams, stagger/poise, crits and backstabs, 25+ status effects, summons, transformations, explosive barrels.
 - **Modes:** 10-chapter Campaign with 5 bosses and rogue sorcerers; Endless Survival with upgrades and boss waves; Boss Rush (single or 5-boss Gauntlet); Training (unlimited energy, no cooldowns, invulnerability, spawn panel, sparring and domain-clash test); Sorcerer Duel (best of 3 vs AI, four AI levels).
 - **Progression:** unlocks, account XP/levels, per-fighter mastery with palette cosmetics, 27 achievements, high scores, statistics, difficulty unlocks, save export/import — all in `localStorage`, no accounts, no purchases.
-- Settings: presets, render resolution, FOV, particles, lighting, sky, floor textures, frame cap, shake, head-bob, hit-stop, damage numbers, minimap, mouse sensitivity, full key rebinding, volumes, FPS/diagnostics overlay.
+- Settings: presets, render resolution, FOV, particles, lighting, sky, floor textures, frame cap, shake, **damage screen effects (or off)**, damage direction indicators, head-bob, hit-stop, damage numbers, minimap, mouse sensitivity, keyboard turn speed, full key rebinding, touch controls (auto/on/off, look speed, button size), volumes, FPS/diagnostics overlay.
+- **Readable danger:** directional damage indicators, a "what hit me" readout (e.g. `-14 Shellback`, `-5 Toxic sludge`), pulsing hazard floors and an on-screen warning while you stand in one.
+- **Touchscreen play:** virtual joystick, drag-to-look, attack/ability/domain/guard/dash/dodge buttons with cooldowns, full multi-touch.
 
 ## Controls (default, rebindable)
 
 | Action | Key |
 |---|---|
-| Move | W A S D |
-| Look | Mouse (click the game to capture) — ←/→ also turn |
+| Move | W A S D (↑/↓ also move) |
+| Look | Mouse (click the game to capture) — ←/→ also turn (speed adjustable in Settings) |
 | Primary / Secondary | LMB / RMB (or J / K) |
 | Specials | Q, E |
 | Utility / Focus energy | R |
@@ -34,6 +37,8 @@ Retro first-person supernatural sorcery combat — a DOOM-style raycaster where 
 | Interact (doors, secrets, exit gate) | T |
 | Pause | Esc |
 | Training panel | Tab |
+
+**Touchscreen** (shown automatically on phones/tablets, or Settings → Touchscreen → ON): left thumb anywhere on the left side = movement joystick · drag anywhere on the right = look · **ATK** (hold; drag from it to aim while attacking) · ability buttons labelled with the technique's initials · **GRD** guard (hold) · **DASH** / **DODGE** · **DOMAIN** (glows gold when ready; tap repeatedly in a clash) · **USE** doors/secrets/gate · **II** pause · **☰** training panel.
 
 ## Hosting & deployment
 

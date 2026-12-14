@@ -1,6 +1,6 @@
 'use strict';
 // ===== Domain Breaker :: util.js — math, RNG, storage helpers =====
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CANONICAL_URL = 'https://thetwinsagez-bit.github.io/domain-breaker/'; // public standalone page (GitHub Pages)
 // Build stamp (tools/build.js prepends BUILD_INFO to the bundle; dev.html has none)
 const BUILD = (typeof BUILD_INFO !== 'undefined') ? BUILD_INFO : { commit: 'dev', date: '' };

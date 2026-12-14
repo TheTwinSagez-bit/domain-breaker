@@ -154,12 +154,12 @@ body.touchgame .clickhint { bottom: auto; top: 58px; }
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"df51760","date":"2026-12-14"};
+const BUILD_INFO = {"commit":"13f6fbc","date":"2026-12-14"};
 
 // ---- util.js ----
 'use strict';
 // ===== Domain Breaker :: util.js — math, RNG, storage helpers =====
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CANONICAL_URL = 'https://thetwinsagez-bit.github.io/domain-breaker/'; // public standalone page (GitHub Pages)
 // Build stamp (tools/build.js prepends BUILD_INFO to the bundle; dev.html has none)
 const BUILD = (typeof BUILD_INFO !== 'undefined') ? BUILD_INFO : { commit: 'dev', date: '' };
@@ -3453,7 +3453,7 @@ function genDomainTex(style, c1, c2) {
 const Render = {
   // average colour of each hazard texture (packed ABGR), used for flat-shaded floors on the Low preset
   hazardFlatColours() {
-    const out = {}; for (const hz in HAZARD_INFO) { const t = FLOORTEX[HAZARD_INFO[hz].tex]; if (!t) continue; let r = 0, g = 0, b = 0; const d = t.data; for (let i = 0; i < d.length; i++) { r += d[i] & 255; g += (d[i] >> 8) & 255; b += (d[i] >> 16) & 255; } const n = d.length; out[hz] = ((255 << 24) | ((b / n) << 16) | ((g / n) << 8) | (r / n)) >>> 0; }
+    const out = new Uint32Array(8); for (const hz in HAZARD_INFO) { const t = FLOORTEX[HAZARD_INFO[hz].tex]; if (!t) continue; let r = 0, g = 0, b = 0; const d = t.data; for (let i = 0; i < d.length; i++) { r += d[i] & 255; g += (d[i] >> 8) & 255; b += (d[i] >> 16) & 255; } const n = d.length; out[hz] = ((255 << 24) | ((b / n) << 16) | ((g / n) << 8) | (r / n)) >>> 0; }
     return out;
   },
   W: 426, H: 240, canvas: null, ctx: null, img: null, buf: null, zbuf: null, S: 1, horizon: 120, cam: null, skyCol: null, stats: { sprites: 0, parts: 0 },
@@ -3505,12 +3505,12 @@ const Render = {
     const baseFloor = FLOORTEX[T.floor];
     const flat = !s.floorTex;
     const fogPack = pack(fr, fg, fb);
-    const dcx = D ? D.x : 0, dcy = D ? D.y : 0, dR = D ? D.r * (D.active ? D.openT : 1) : 0;
+    const dcx = D ? D.x : 0, dcy = D ? D.y : 0, dR = D ? D.r * (D.active ? D.openT : 1) : 0, dR2 = dR * dR;
     const [e1r, e1g, e1b] = env ? hexToRgb(env.color) : [0, 0, 0]; const [e2r, e2g, e2b] = env ? hexToRgb(env.color2) : [0, 0, 0];
     const tm = G.time;
     // hazards: damaging floors pulse so they read clearly at any preset; flat floors use each hazard's average colour
-    const hzPulse = 0.6 + 0.22 * Math.sin(tm * 4), lavaB = 0.85 + 0.15 * Math.sin(tm * 3);
-    const hzFlat = this.hzFlat || (this.hzFlat = Render.hazardFlatColours());
+    const hzMin = this.hzMin || (this.hzMin = new Float64Array(8)), hzFlat = this.hzFlat || (this.hzFlat = Render.hazardFlatColours());
+    { const pulse = 0.6 + 0.22 * Math.sin(tm * 4); for (let k = 1; k < 8; k++) hzMin[k] = k === HZ.WATER ? 0 : pulse; hzMin[HZ.LAVA] = 0.85 + 0.15 * Math.sin(tm * 3); } // per-frame hazard glow floor
     // domain floor rings: precompute colour by squared distance (avoids sqrt+sin per pixel — big win on slow CPUs)
     let ringR = null, ringG = null, ringB = null; const RQ = 16;
     if (env && envK > 0.5) {
@@ -3538,16 +3538,16 @@ const Render = {
         if (cxi >= 0 && cyi >= 0 && cxi < m.w && cyi < m.h) {
           let tex = isFloor ? baseFloor : ceilTex; let hz = 0;
           if (isFloor) { hz = m.floor[cyi * m.w + cxi]; if (hz) tex = FLOORTEX[HAZARD_INFO[hz].tex]; }
-          const ddx2 = fx - dcx, ddy2 = fy - dcy, d2 = ddx2 * ddx2 + ddy2 * ddy2;
-          if (ringR && d2 < dR * dR) {
+          let ri = -1; if (ringR) { const ddx2 = fx - dcx, ddy2 = fy - dcy, d2 = ddx2 * ddx2 + ddy2 * ddy2; if (d2 < dR2) ri = (d2 * RQ) | 0; } // domain floor only while one is shown
+          if (ri >= 0) {
             // domain floor: glowing rings from domain centre
-            const ri = (d2 * RQ) | 0; const rr = ringR[ri], gg = ringG[ri], bb2 = ringB[ri];
+            const rr = ringR[ri], gg = ringG[ri], bb2 = ringB[ri];
             col = ((255 << 24) | ((bb2 * b + fb * ib) << 16) | ((gg * b + fg * ib) << 8) | (rr * b + fr * ib)) >>> 0;
           } else if (!tex) col = fogPack;
           else {
             let c2;
             if (flat) c2 = hz ? hzFlat[hz] : tex.data[2080]; else c2 = tex.data[((((fy - cyi) * 64) | 0) & 63) * 64 + ((((fx - cxi) * 64) | 0) & 63)];
-            let bb = b; if (hz === HZ.LAVA) bb = Math.max(b, lavaB); else if (hz && hz !== HZ.WATER) bb = Math.max(b, hzPulse);
+            const bb = hz ? Math.max(b, hzMin[hz]) : b;
             const ibb = 1 - bb;
             col = ((255 << 24) | ((((c2 >> 16) & 255) * bb + fb * ibb) << 16) | ((((c2 >> 8) & 255) * bb + fg * ibb) << 8) | ((c2 & 255) * bb + fr * ibb)) >>> 0;
           }
@@ -4651,13 +4651,17 @@ const UI = {
     const K = a => keyName(((Settings.s.keys[a] || DEFAULT_KEYS[a] || [])[0]) || '');
     this.show(() => this.panel('How to Play',
       el('div', { class: 'cols' },
-        el('div', {}, el('h3', {}, 'Controls'), el('table', { class: 'res' }, ...[['Move', K('forward') + K('left') + K('back') + K('right')], ['Look', 'Mouse (click the game to capture)'], ['Primary attack', K('primary')], ['Secondary', K('secondary')], ['Special techniques', K('q') + ' / ' + K('e')], ['Utility / Focus energy', K('r')], ['Domain Expansion / Ultimate', K('domain')], ['Defense (hold)', K('guard')], ['Dash', K('dash')], ['Dodge (i-frames)', K('dodge')], ['Interact (doors, secrets, gate)', K('interact')], ['Pause', K('pause')]].map(([a, b]) => el('tr', {}, el('td', {}, a), el('td', {}, b))))),
+        el('div', {}, el('h3', {}, 'Controls'), el('table', { class: 'res' }, ...[['Move', K('forward') + K('left') + K('back') + K('right')], ['Look', 'Mouse (click the game to capture) · ' + K('turnL') + ' / ' + K('turnR') + ' turn (speed in Settings)'], ['Primary attack', K('primary')], ['Secondary', K('secondary')], ['Special techniques', K('q') + ' / ' + K('e')], ['Utility / Focus energy', K('r')], ['Domain Expansion / Ultimate', K('domain')], ['Defense (hold)', K('guard')], ['Dash', K('dash')], ['Dodge (i-frames)', K('dodge')], ['Interact (doors, secrets, gate)', K('interact')], ['Pause', K('pause')]].map(([a, b]) => el('tr', {}, el('td', {}, a), el('td', {}, b)))),
+          el('h3', {}, 'Touchscreen'), el('table', { class: 'res' }, ...[['Move', 'Left thumb: drag anywhere on the left side'], ['Look', 'Drag anywhere on the right side'], ['Attack', 'ATK (hold) — drag from it to aim while attacking'], ['Techniques', 'Buttons show each technique\u2019s initials and cooldown'], ['Guard / Dash / Dodge', 'GRD (hold) · DASH · DODGE'], ['Domain', 'DOMAIN — glows gold when ready; tap fast in a clash'], ['Doors, secrets, gate', 'USE'], ['Pause', 'II (top-left)']].map(([a, b]) => el('tr', {}, el('td', {}, a), el('td', {}, b)))),
+          el('p', { class: 'hint' }, 'Touch controls appear automatically when you touch the screen. Settings → Touchscreen changes look speed and button size.')),
         el('div', {}, el('h3', {}, 'Core combat'),
           el('p', {}, el('b', {}, 'Rift Flash: '), 'after a melee hit, a red ring closes on your crosshair. Strike again exactly as it closes for a 2.5× unblockable critical that restores energy and puts you "in the zone".'),
           el('p', {}, el('b', {}, 'Guard & Parry: '), 'hold Defense to block frontal damage using cursed energy. Start guarding just before a hit lands to PARRY — the attacker is staggered.'),
           el('p', {}, el('b', {}, 'Energy: '), 'techniques cost cursed energy (CE). Hold R to Focus on most fighters for rapid recovery. Fighters without CE build ADRENALINE by fighting instead.'),
           el('p', {}, el('b', {}, 'Stagger & knockback: '), 'heavy hits break poise and stun. Enemies knocked into walls take SLAM damage. Explosive barrels hurt everyone.'),
-          el('p', {}, el('b', {}, 'Statuses: '), 'burn, bleed, poison, chill → freeze, shock → stun, root, slow, silence, weaken, vulnerability, mark and more. Watch the pips over enemy health bars.'))),
+          el('p', {}, el('b', {}, 'Statuses: '), 'burn, bleed, poison, chill → freeze, shock → stun, root, slow, silence, weaken, vulnerability, mark and more. Watch the pips over enemy health bars.'),
+          el('p', {}, el('b', {}, 'What is hurting me? '), 'red arcs around the crosshair point toward attackers; the list above your portrait names recent damage sources ("-14 Shellback", "-5 Toxic sludge"). Glowing, pulsing floors are hazards — a warning appears while you stand in one. Screen flash/shake from damage can be reduced or turned off in Settings → Feedback.'),
+          el('p', {}, el('b', {}, 'Shelled curses: '), 'Shellbacks block most damage from the front and turn slowly — circle around and strike their sides or back.'))),
       el('h3', {}, 'Domains'),
       el('p', {}, 'Press ' + K('domain') + ' with enough energy to cast your Domain Expansion (a short interruptible hand-sign). Closed domains raise a barrier that traps everyone inside and makes your technique a SURE HIT. Open domains have no barrier but a wide area. Some fighters have Ultimates or Transformations instead.'),
       el('p', {}, 'If an enemy domain closes on you: press ' + K('domain') + ' to counter-expand and start a DOMAIN CLASH — mash ' + K('domain') + ' to push the meter. Energy, domain strength, environment and timing all matter. The loser is shattered and suffers burnout. No energy for a domain? ' + K('domain') + ' raises a Hollow Veil that blocks most sure-hit damage for 5s. Projectiles fired from outside can break a barrier. After a domain ends its caster suffers BURNOUT: techniques are sealed briefly.'),
