@@ -11,26 +11,36 @@ const UI = {
     const resume = () => { Audio.init(); Audio.resume(); };
     window.addEventListener('pointerdown', resume); window.addEventListener('keydown', resume);
     this.root.addEventListener('click', e => { if (e.target.closest('button')) { Audio.init(); Audio.play('menu', 1, 0.5); } });
-    window.addEventListener('keydown', e => { if (e.code === 'Escape' && !Game.active && this.stack.length > 1 && !Input.rebinding) this.back(); });
+    window.addEventListener('keydown', e => { if (e.code === 'Escape' && !e.dbRebind && (!Game.active || Game.paused) && this.stack.length > 1 && !Input.rebinding) this.back(); });
     this.title();
     this.splash();
     this.flushToasts();
   },
   // ------------------------------------------------------------------ hosting / embedding helpers
-  standaloneUrl() { return location.href.split('#')[0]; },
+  standaloneUrl() { const h = location.href.split('#')[0]; return /^https?:/.test(location.protocol) && !/googleusercontent|about:|blob:/.test(h) ? h : CANONICAL_URL; },
+  // dismissible notice (warnings that are not essential): ✕ closes it, "Don't show again" remembers that in the save
+  notice(id, text, col, t = 9) {
+    const dis = Progress.d && (Progress.d.dismissed || (Progress.d.dismissed = {})); if (dis && dis[id]) return null;
+    if (document.querySelector('.notice[data-id="' + id + '"]')) return null;
+    const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 400); };
+    const d = el('div', { class: 'toast notice', 'data-id': id, style: 'border-color:' + col + ';color:' + col }, el('div', {}, text),
+      el('div', { class: 'nrow' }, this.btn('Don\u2019t show again', () => { if (dis) { dis[id] = 1; Progress.save(); } close(); }, 'small'), this.btn('✕', close, 'small nclose')));
+    this.toastEl.append(d); if (t) setTimeout(close, t * 1000); return d;
+  },
   splash() {
     const sp = el('div', { id: 'splash' },
-      el('div', { class: 'spin' }, 'CLICK OR PRESS ANY KEY TO START'),
-      el('div', { class: 'small' }, 'Best with keyboard & mouse · v' + VERSION + (BUILD.commit !== 'dev' ? ' (' + BUILD.commit + ')' : '')));
+      el('div', { class: 'spin' }, Touch.coarse() ? 'TAP TO START' : 'CLICK OR PRESS ANY KEY TO START'),
+      el('div', { class: 'small' }, (Touch.coarse() ? 'Touch controls ready · keyboard & mouse also supported · v' : 'Best with keyboard & mouse · touch supported · v') + VERSION + (BUILD.commit !== 'dev' ? ' (' + BUILD.commit + ')' : '')),
+      Input.embedded ? this.standaloneBox() : '');
     const go = e => {
       if (e && e.type === 'keydown' && (e.ctrlKey || e.metaKey || e.altKey)) return;
       window.removeEventListener('keydown', go, true); sp.removeEventListener('pointerdown', go);
       Audio.init(); Audio.resume(); try { window.focus(); } catch (er) { } Music.play('menu');
       sp.classList.add('out'); document.body.classList.remove('presplash'); setTimeout(() => sp.remove(), 400);
-      if (!Store.ok) this.toastNow('Saving is blocked on this page — progress lasts this session only. Use "Open full game" to keep progress.', '#fb4');
+      if (!Store.ok) this.notice('storage', 'Saving is blocked on this page — progress lasts this session only. Use "Open full game ↗" to keep progress.', '#fb4', 12);
       if (e) { e.preventDefault(); e.stopPropagation(); }
     };
-    sp.addEventListener('pointerdown', go); window.addEventListener('keydown', go, true);
+    sp.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('.standalone, .standalone-link')) return; go(e); }); window.addEventListener('keydown', go, true);
     document.body.classList.add('presplash'); document.body.append(sp);
   },
   fullscreen() {
@@ -42,11 +52,17 @@ const UI = {
   },
   hostBar() {
     const row = el('div', { class: 'row hostbar' }, this.btn('⛶ Fullscreen', () => this.fullscreen(), 'small'));
-    if (Input.embedded) row.append(el('a', { class: 'btn small primary', href: this.standaloneUrl(), target: '_blank', rel: 'noopener' }, 'Open full game ↗'));
+    if (Input.embedded) row.append(el('a', { class: 'btn small primary standalone-link', href: this.standaloneUrl(), target: '_blank', rel: 'noopener' }, 'Open full game in a new tab ↗'));
     return row;
   },
+  // prominent standalone link for embedded play (Google Sites etc.): button + the plain address in case pop-ups are blocked
+  standaloneBox() {
+    const u = this.standaloneUrl();
+    return el('div', { class: 'standalone' }, el('a', { class: 'btn primary', href: u, target: '_blank', rel: 'noopener' }, '▶ Open full game in a new tab ↗'),
+      el('div', { class: 'small' }, 'Best controls & saving · ' + u.replace(/^https?:\/\//, '')));
+  },
   lockBlocked() {
-    this.toastNow('This page blocks mouse capture: move the mouse to look (screen edges keep turning) or use ←/→. For the best controls use "Open full game ↗".', '#fb4');
+    this.notice('lockwarn', 'This page blocks mouse capture: move the mouse to look (screen edges keep turning) or use ←/→. For full mouse control use "Open full game ↗".', '#fb4', 10);
     const h = document.getElementById('clickhint'); if (h) h.textContent = 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause';
   },
   // ------------------------------------------------------------------ helpers
@@ -230,17 +246,21 @@ const UI = {
   // ------------------------------------------------------------------ in-game transitions
   enterGame() {
     Game.demo = false; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame';
-    this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, Input.freeLook ? 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause' : 'Click to capture the mouse  ·  ESC to pause'));
+    this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, Touch.active() ? 'Left thumb: move  ·  drag on the right: look  ·  II pauses' : Input.freeLook ? 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause' : 'Click to capture the mouse  ·  ESC to pause'));
     Input.lock();
   },
   showPause() {
     const G = Game, p = G.player; this.root.className = 'menu dim';
     const moves = el('div', { class: 'abil compact' }); for (const s of ['primary', 'secondary', 'q', 'e', 'r', 'g', 'f']) { const ab = s === 'f' ? p.kit.domain : p.kit[s]; if (ab) moves.append(el('div', { class: 'ab' }, el('b', {}, '[' + keyName(Settings.s.keys[SLOT_ACTION[s]][0]) + '] ' + ab.name), el('div', {}, ab.desc))); }
-    const quitTo = () => { G.active = false; G.over = true; G.paused = false; Music.override = null; this.home(); };
+    const doQuit = () => { G.active = false; G.over = true; G.paused = false; Music.override = null; this.home(); };
+    // confirmation: Cancel (or Esc) returns to this pause menu with the run untouched
+    const confirmBox = (title, text, yes, act) => this.show(() => el('div', { class: 'panel pause confirm' }, el('h2', {}, title), el('p', {}, text),
+      el('div', { class: 'row' }, this.btn('Cancel — keep playing', () => this.back(), 'big primary'), this.btn(yes, act, 'big danger'))));
+    const quitTo = () => confirmBox('Quit this run?', 'Your progress in this run will be lost. Unlocks, achievements and records already earned are kept.', 'Quit to Menu', doQuit);
     const restart = () => { G.paused = false; const m = G.mode; const id = p.kit.id; G.active = false; G.over = true;
       if (m.id === 'campaign') this.startCampaign(m.chapter, id); else if (m.id === 'survival') Modes.start(SurvivalMode(), id, m.opts); else if (m.id === 'bossrush') Modes.start(BossRushMode(m.list), id); else if (m.id === 'duel') Modes.start(DuelMode(m.oppId, m.aiDiff), id, { diff: 'normal' }); else Modes.start(TrainingMode(), id); };
     this.stack = [() => el('div', { class: 'panel pause' }, el('h2', {}, 'PAUSED'), el('div', { class: 'small' }, (G.mode.id === 'campaign' ? 'Chapter ' + G.mode.chapter + ': ' + G.mode.L.name : G.mode.id.toUpperCase()) + ' · ' + p.kit.name + ' · ' + fmtTime(G.run.time)),
-      el('div', { class: 'col' }, this.btn('Resume', () => G.pause(false), 'big primary'), this.btn('Restart', restart), this.btn('Settings', () => this.settings()), this.btn('How to Play', () => this.howTo()), this.btn('Quit to Menu', quitTo), this.hostBar()),
+      el('div', { class: 'col' }, this.btn('Resume', () => G.pause(false), 'big primary'), this.btn('Restart', () => confirmBox('Restart this run?', 'The current run starts over from the beginning.', 'Restart', restart)), this.btn('Settings', () => this.settings()), this.btn('How to Play', () => this.howTo()), this.btn('Quit to Menu', quitTo), this.hostBar()),
       el('h3', {}, 'Moveset — ' + p.kit.name), moves)];
     this.show(this.stack[0], false);
   },
@@ -292,14 +312,18 @@ const UI = {
       const fps = el('div', { class: 'row' }, el('b', {}, 'Frame limit: ')); for (const v of [30, 60, 144]) fps.append(this.btn(v + ' FPS', () => { s.fpsCap = v; this.saveSettings(); rerender(); }, 'small' + (s.fpsCap === v ? ' on' : '')));
       body.append(el('h3', {}, 'Graphics'), pr, el('p', { class: 'hint' }, 'LOW is recommended for Chromebooks and older laptops.'), slider('Render width', 'renderW', 240, 800, 2, v => v + 'px (' + Math.round(v * 9 / 16) + 'p)'), slider('Field of view', 'fov', 55, 100, 1, v => v + '°'), slider('Particles', 'particles', 0, 1, 0.05, v => Math.round(v * 100) + '%'), fps,
         check('Automatic resolution scaling (recommended)', 'autoRes'), check('Textured floors', 'floorTex'), check('Dynamic lighting', 'lighting'), check('Sky panoramas', 'sky'), check('Show FPS / diagnostics', 'showFps'),
-        el('h3', {}, 'Feedback'), slider('Screen shake', 'shake', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'), check('Head bob', 'headBob'), check('Hit-stop', 'hitstop'), check('Damage numbers', 'dmgNumbers'), check('Crosshair', 'crosshair'), check('Minimap', 'minimap'),
+        el('h3', {}, 'Feedback'), slider('Screen shake', 'shake', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'), slider('Damage screen effects', 'dmgFx', 0, 1, 0.05, v => v ? Math.round(v * 100) + '%' : 'Off'), check('Damage direction indicators', 'hurtDir'), check('Head bob', 'headBob'), check('Hit-stop', 'hitstop'), check('Damage numbers', 'dmgNumbers'), check('Crosshair', 'crosshair'), check('Minimap', 'minimap'),
         el('h3', {}, 'Audio'), slider('Master volume', 'master', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Effects', 'sfx', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Music', 'music', 0, 1, 0.05, v => Math.round(v * 100) + '%'),
-        el('h3', {}, 'Controls'), slider('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), slider('Keyboard turn speed', 'keyTurn', 1, 5, 0.1, v => v.toFixed(1)));
+        el('h3', {}, 'Controls'), slider('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), slider('Keyboard turn speed', 'keyTurn', 1, 8, 0.1, v => v.toFixed(1)));
+      const tm = el('div', { class: 'row' }, el('b', {}, 'Touch controls: ')); for (const [v, l] of [['auto', 'AUTO'], ['on', 'ON'], ['off', 'OFF']]) tm.append(this.btn(l, () => { s.touchUi = v; this.saveSettings(); rerender(); }, 'small' + (s.touchUi === v ? ' on' : '')));
+      body.append(el('h3', {}, 'Touchscreen'), tm, el('p', { class: 'hint' }, 'AUTO shows on-screen controls when you touch the screen and hides them when you use a keyboard or mouse.'),
+        slider('Touch look speed', 'touchSens', 0.3, 3, 0.05, v => v.toFixed(2)), slider('Touch button size', 'touchSize', 0.7, 1.4, 0.05, v => Math.round(v * 100) + '%'));
       const kb = el('div', { class: 'keys' });
       const names = { forward: 'Move forward', back: 'Move back', left: 'Strafe left', right: 'Strafe right', primary: 'Primary attack', secondary: 'Secondary', q: 'Special 1 (Q)', e: 'Special 2 (E)', r: 'Utility / energy (R)', domain: 'Domain / Ultimate', guard: 'Defense', dash: 'Dash', dodge: 'Dodge', interact: 'Interact', turnL: 'Turn left', turnR: 'Turn right', pause: 'Pause', panel: 'Training panel' };
-      for (const a of ACTIONS) {
+      for (const [a, label] of ACTIONS) {
+        if (!Array.isArray(s.keys[a]) || !s.keys[a].length) s.keys[a] = (DEFAULT_KEYS[a] || []).slice();
         const b = this.btn(s.keys[a].map(keyName).join(' / '), () => { b.textContent = 'Press a key or mouse button…'; b.classList.add('rebind-target', 'on'); Input.rebinding = code => { if (code !== 'Escape') { for (const o in s.keys) if (o !== a) s.keys[o] = s.keys[o].filter(c => c !== code); s.keys[a] = [code].concat(s.keys[a].filter(c => c !== code)).slice(0, 2); this.saveSettings(); } rerender(); }; }, 'small rebind-target');
-        kb.append(el('div', { class: 'krow' }, el('span', {}, names[a] || a), b));
+        kb.append(el('div', { class: 'krow' }, el('span', {}, names[a] || label || a), b));
       }
       body.append(kb, el('div', { class: 'row' }, this.btn('Reset key bindings', () => { for (const a in DEFAULT_KEYS) s.keys[a] = DEFAULT_KEYS[a].slice(); this.saveSettings(); rerender(); }, 'small'), this.btn('Reset all settings', () => { Settings.init(null); Settings.applyPreset(Main.guessPreset()); this.saveSettings(); rerender(); }, 'small')));
       body.append(el('h3', {}, 'Save data'), el('p', { class: 'hint' }, 'Progress is saved automatically in this browser. Export a save code to back it up or move it to another computer.'));
@@ -323,16 +347,20 @@ const UI = {
   },
   // ------------------------------------------------------------------ static pages
   howTo() {
-    const K = a => keyName(Settings.s.keys[a][0]);
+    const K = a => keyName(((Settings.s.keys[a] || DEFAULT_KEYS[a] || [])[0]) || '');
     this.show(() => this.panel('How to Play',
       el('div', { class: 'cols' },
-        el('div', {}, el('h3', {}, 'Controls'), el('table', { class: 'res' }, ...[['Move', K('forward') + K('left') + K('back') + K('right')], ['Look', 'Mouse (click the game to capture)'], ['Primary attack', K('primary')], ['Secondary', K('secondary')], ['Special techniques', K('q') + ' / ' + K('e')], ['Utility / Focus energy', K('r')], ['Domain Expansion / Ultimate', K('domain')], ['Defense (hold)', K('guard')], ['Dash', K('dash')], ['Dodge (i-frames)', K('dodge')], ['Interact (doors, secrets, gate)', K('interact')], ['Pause', K('pause')]].map(([a, b]) => el('tr', {}, el('td', {}, a), el('td', {}, b))))),
+        el('div', {}, el('h3', {}, 'Controls'), el('table', { class: 'res' }, ...[['Move', K('forward') + K('left') + K('back') + K('right')], ['Look', 'Mouse (click the game to capture) · ' + K('turnL') + ' / ' + K('turnR') + ' turn (speed in Settings)'], ['Primary attack', K('primary')], ['Secondary', K('secondary')], ['Special techniques', K('q') + ' / ' + K('e')], ['Utility / Focus energy', K('r')], ['Domain Expansion / Ultimate', K('domain')], ['Defense (hold)', K('guard')], ['Dash', K('dash')], ['Dodge (i-frames)', K('dodge')], ['Interact (doors, secrets, gate)', K('interact')], ['Pause', K('pause')]].map(([a, b]) => el('tr', {}, el('td', {}, a), el('td', {}, b)))),
+          el('h3', {}, 'Touchscreen'), el('table', { class: 'res' }, ...[['Move', 'Left thumb: drag anywhere on the left side'], ['Look', 'Drag anywhere on the right side'], ['Attack', 'ATK (hold) — drag from it to aim while attacking'], ['Techniques', 'Buttons show each technique\u2019s initials and cooldown'], ['Guard / Dash / Dodge', 'GRD (hold) · DASH · DODGE'], ['Domain', 'DOMAIN — glows gold when ready; tap fast in a clash'], ['Doors, secrets, gate', 'USE'], ['Pause', 'II (top-left)']].map(([a, b]) => el('tr', {}, el('td', {}, a), el('td', {}, b)))),
+          el('p', { class: 'hint' }, 'Touch controls appear automatically when you touch the screen. Settings → Touchscreen changes look speed and button size.')),
         el('div', {}, el('h3', {}, 'Core combat'),
           el('p', {}, el('b', {}, 'Rift Flash: '), 'after a melee hit, a red ring closes on your crosshair. Strike again exactly as it closes for a 2.5× unblockable critical that restores energy and puts you "in the zone".'),
           el('p', {}, el('b', {}, 'Guard & Parry: '), 'hold Defense to block frontal damage using cursed energy. Start guarding just before a hit lands to PARRY — the attacker is staggered.'),
           el('p', {}, el('b', {}, 'Energy: '), 'techniques cost cursed energy (CE). Hold R to Focus on most fighters for rapid recovery. Fighters without CE build ADRENALINE by fighting instead.'),
           el('p', {}, el('b', {}, 'Stagger & knockback: '), 'heavy hits break poise and stun. Enemies knocked into walls take SLAM damage. Explosive barrels hurt everyone.'),
-          el('p', {}, el('b', {}, 'Statuses: '), 'burn, bleed, poison, chill → freeze, shock → stun, root, slow, silence, weaken, vulnerability, mark and more. Watch the pips over enemy health bars.'))),
+          el('p', {}, el('b', {}, 'Statuses: '), 'burn, bleed, poison, chill → freeze, shock → stun, root, slow, silence, weaken, vulnerability, mark and more. Watch the pips over enemy health bars.'),
+          el('p', {}, el('b', {}, 'What is hurting me? '), 'red arcs around the crosshair point toward attackers; the list above your portrait names recent damage sources ("-14 Shellback", "-5 Toxic sludge"). Glowing, pulsing floors are hazards — a warning appears while you stand in one. Screen flash/shake from damage can be reduced or turned off in Settings → Feedback.'),
+          el('p', {}, el('b', {}, 'Shelled curses: '), 'Shellbacks block most damage from the front and turn slowly — circle around and strike their sides or back.'))),
       el('h3', {}, 'Domains'),
       el('p', {}, 'Press ' + K('domain') + ' with enough energy to cast your Domain Expansion (a short interruptible hand-sign). Closed domains raise a barrier that traps everyone inside and makes your technique a SURE HIT. Open domains have no barrier but a wide area. Some fighters have Ultimates or Transformations instead.'),
       el('p', {}, 'If an enemy domain closes on you: press ' + K('domain') + ' to counter-expand and start a DOMAIN CLASH — mash ' + K('domain') + ' to push the meter. Energy, domain strength, environment and timing all matter. The loser is shattered and suffers burnout. No energy for a domain? ' + K('domain') + ' raises a Hollow Veil that blocks most sure-hit damage for 5s. Projectiles fired from outside can break a barrier. After a domain ends its caster suffers BURNOUT: techniques are sealed briefly.'),

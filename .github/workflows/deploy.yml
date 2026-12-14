@@ -34,12 +34,18 @@ jobs:
         run: node tools/build.js
       - name: Assemble site
         run: node tools/site.js _site
-      - name: Test (gameplay, campaign, download, saves, input)
+      - name: Test (gameplay, campaign, download, saves, settings, combat, UI, touch, QA, soak, input)
         run: |
           node tests/smoke.js
           node tests/campaign.js
           node tests/download.js
           node tests/save.js
+          node tests/settings.js
+          node tests/combat.js
+          node tests/ui.js
+          node tests/touch.js
+          node tests/qa.js
+          node tests/soak.js 3
           node tests/input.js
       - name: Test the assembled site over HTTP, standalone and embedded (Google Sites-style iframe)
         run: node tests/embed.js _site

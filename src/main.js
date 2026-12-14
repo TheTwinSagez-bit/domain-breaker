@@ -10,7 +10,7 @@ const Main = {
     const steps = [['Carving walls…', () => genTextures()], ['Painting skies…', () => genSkies()], ['Summoning curses…', () => genSprites()]];
     for (let i = 0; i < CHARACTERS.length; i += 5) steps.push(['Awakening sorcerers… ' + Math.min(30, i + 5) + '/30', () => { for (const ch of CHARACTERS.slice(i, i + 5)) genCharacterSprites(ch); }]);
     steps.push(['Raising the throne…', () => { const sv = ENEMIES.sovereign; SPR.sovereign = { frames: makeFrames(48, 64, humanoidDraw(sv.vis), { cast: 1, block: 1 }), scale: 1.6, fly: 0, blood: '#5a2a8a' }; }]);
-    steps.push(['Opening the gate…', () => UI.init()]);
+    steps.push(['Opening the gate…', () => { UI.init(); Touch.init(); }]);
     let i = 0; const fill = document.getElementById('bootfill'), msg = document.getElementById('bootmsg');
     const next = () => {
       if (i >= steps.length) { this.ready = true; this.last = performance.now(); const b = document.getElementById('boot'); if (b) { b.classList.add('done'); setTimeout(() => b.remove(), 500); } requestAnimationFrame(t => this.loop(t)); return; }
@@ -32,7 +32,7 @@ const Main = {
   },
   guessPreset() {
     const cores = navigator.hardwareConcurrency || 4; const mem = navigator.deviceMemory || 4;
-    if (/CrOS/.test(navigator.userAgent) || cores <= 2 || mem <= 2) return 'low'; if (cores >= 8 && mem >= 8) return 'high'; return 'medium';
+    if (/CrOS/.test(navigator.userAgent) || cores <= 2 || mem <= 2 || Touch.coarse()) return 'low'; // Chromebooks, phones and tablets if (cores >= 8 && mem >= 8) return 'high'; return 'medium';
   },
   loop(now) {
     requestAnimationFrame(t => this.loop(t));
@@ -57,7 +57,7 @@ const Main = {
     } else if (!G.active && G.over) this.updateIdle(dt);
     Render.frame(G.player, dt);
     HUD.draw(dt);
-    UI.tick(dt);
+    UI.tick(dt); Touch.update(dt);
   },
   updateIdle(dt) { // world keeps animating behind results screen
     const G = Game; G.shake = Math.max(0, G.shake - dt * 3); updateParticles(dt);
@@ -89,7 +89,8 @@ const Main = {
   },
   decayFx(dt) {
     const G = Game;
-    G.shake = Math.max(0, G.shake - dt * 3); G.flash = Math.max(0, G.flash - dt * 2); G.hitMark = Math.max(0, G.hitMark - dt);
+    if (G.hurtLog) for (const e of G.hurtLog) e.t -= dt; if (G.hazardWarn) G.hazardWarn.t -= dt; if (G.hitBlock > 0) G.hitBlock -= dt;
+    G.shake = Math.max(0, G.shake - dt * 3); G.flash = Math.max(0, G.flash - dt * 2.6); G.hitMark = Math.max(0, G.hitMark - dt);
     for (let i = G.hurtDirs.length - 1; i >= 0; i--) { G.hurtDirs[i].t -= dt * 1.5; if (G.hurtDirs[i].t <= 0) G.hurtDirs.splice(i, 1); }
     if (G.hurtDirs.length > 6) G.hurtDirs.splice(0, G.hurtDirs.length - 6);
     for (let i = G.floats.length - 1; i >= 0; i--) { const f = G.floats[i]; f.t -= dt; f.z += dt * 0.5; if (f.t <= 0) G.floats.splice(i, 1); }
@@ -107,10 +108,10 @@ const Main = {
     p.a = normAng(p.a + Input.mdx * 0.0022 * s.sens + ((Input.is('turnR') ? 1 : 0) - (Input.is('turnL') ? 1 : 0)) * s.keyTurn * dt);
     if (Input.freeLook && !Input.locked && Input.over) { const e = Input.mx < 0.1 ? -(0.1 - Input.mx) / 0.1 : Input.mx > 0.9 ? (Input.mx - 0.9) / 0.1 : 0; p.a = normAng(p.a + e * s.keyTurn * 1.2 * dt); } // edge-turn when the mouse can't be captured
     // movement intent
-    let f = (Input.is('forward') ? 1 : 0) - (Input.is('back') ? 1 : 0), st = (Input.is('right') ? 1 : 0) - (Input.is('left') ? 1 : 0);
+    let f = (Input.is('forward') ? 1 : 0) - (Input.is('back') ? 1 : 0) + Input.tmove.f, st = (Input.is('right') ? 1 : 0) - (Input.is('left') ? 1 : 0) + Input.tmove.s;
     if (p.st.confuse) { f = -f; st = -st; }
     const ca = Math.cos(p.a), sa = Math.sin(p.a);
-    let mx = ca * f - sa * st, my = sa * f + ca * st; const L = Math.hypot(mx, my); if (L > 0) { mx /= L; my /= L; }
+    let mx = ca * f - sa * st, my = sa * f + ca * st; const L = Math.hypot(mx, my); if (L > 0) { const mag = Math.min(1, L); mx = mx / L * mag; my = my / L * mag; } // keys: full speed; touch stick: analog
     const stunned = isStunned(p);
     if (p.dashT > 0 || p.dodgeT > 0) { mx = Math.cos(p.dashDir); my = Math.sin(p.dashDir); }
     p.moveX = stunned ? 0 : mx; p.moveY = stunned ? 0 : my;
@@ -147,10 +148,14 @@ const Main = {
     if (p.freshClick && p.riftAt > 0) { const w = (p.kit.riftWindow || 0.07) * (p.data.riftBonus || 1); if (G.time < p.riftAt - w) p.riftAt = 0; } // too early: rhythm broken
     if (Input.is('primary')) useAbility(p, 'primary');
     p.freshClick = false;
-    if (Input.hit('secondary') || (Input.is('secondary') && k.secondary && k.secondary.hold)) useAbility(p, 'secondary');
-    if (Input.hit('q')) useAbility(p, 'q');
-    if (Input.hit('e')) useAbility(p, 'e');
-    if (Input.hit('r') && k.r && !k.r.focus) useAbility(p, 'r');
+    // input buffer: a technique pressed during a cast or in the last moments of its cooldown fires as soon as it can (responsiveness)
+    const press = slot => { if (useAbility(p, slot)) { p.ibuf = null; return; } if (k[slot] && (p.casting || (p.cd[slot] || 0) < 0.3)) p.ibuf = { slot, t: 0.3 }; };
+    let pressed = false;
+    if (Input.hit('secondary')) { press('secondary'); pressed = true; } else if (Input.is('secondary') && k.secondary && k.secondary.hold) useAbility(p, 'secondary');
+    if (Input.hit('q')) { press('q'); pressed = true; }
+    if (Input.hit('e')) { press('e'); pressed = true; }
+    if (Input.hit('r') && k.r && !k.r.focus) { press('r'); pressed = true; }
+    if (p.ibuf && !pressed) { p.ibuf.t -= dt; if (p.ibuf.t <= 0) p.ibuf = null; else if (useAbility(p, p.ibuf.slot)) p.ibuf = null; }
   },
   // ------------------------------------------------------------------ per-actor simulation
   updateActor(a, dt) {

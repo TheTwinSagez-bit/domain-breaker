@@ -1,7 +1,7 @@
 # CLAUDE.md — contributor / agent guide
 
 ## What this is
-Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30 data-driven sorcerers, a domain-clash system and five modes. Status: **v1.1.0** — deployed to GitHub Pages from `main` by `.github/workflows/deploy.yml` (https://thetwinsagez-bit.github.io/domain-breaker/); all automated tests pass.
+Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30 data-driven sorcerers, a domain-clash system and five modes. Status: **v1.2.0** on the dev branch (v1.1.0 is live; snapshot in `releases/`) — deployed to GitHub Pages from `main` by `.github/workflows/deploy.yml` (https://thetwinsagez-bit.github.io/domain-breaker/); all automated tests pass.
 
 ## Ground rules
 - Plain classic scripts sharing one global scope — **no ES modules, no bundler, no runtime dependencies** (must run from `file://`).
@@ -31,21 +31,24 @@ Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30
 | `hud.js` | HUD overlay (960×540 canvas) |
 | `progression.js` | achievements, `Progress` (save, XP, unlocks, scores, export/import) |
 | `modes.js` | `CAMPAIGN`, `UPGRADES`, `Modes.start/end`, Campaign/Survival/BossRush/Training/Duel modes, spawn helpers |
-| `ui.js` | all DOM menus (`UI`), training panel, download |
+| `ui.js` | all DOM menus (`UI`), training panel, download, notices, quit confirmation |
+| `touch.js` | touchscreen controls (`Touch`): joystick, look, buttons → `Input.vdown/vpressed/tmove`; auto-detect |
 | `main.js` | boot, game loop, player controller, per-actor update, zones/particles |
 
 ## Adding a fighter
 Append an object to `CHARACTERS` in `characters.js` (copy an existing one): `id, name, title, role, diff, desc, lore, stats, vis, strengths, weaknesses, unlock, primary, secondary, q, e, r, g, passive, domain` (+ optional `init(a)` for per-fighter `a.data` state). Use `AB.*` primitives. Then build, run `node tests/smoke.js` (it automatically covers every entry in `CHARACTERS`), and regenerate CHARACTERS.md.
 
 ## Testing
-`bash tests/run-all.sh` (build + site + smoke + campaign + download + save + input + embed). See TESTING.md. `tests/sim.js` runs deterministic stepped simulations for balance work, e.g.
+`bash tests/run-all.sh` (build + site + smoke + campaign + download + save + settings + combat + ui + touch + qa + soak + input + embed). See TESTING.md. `tests/sim.js` runs deterministic stepped simulations for balance work, e.g.
 `node tests/sim.js "Modes.start(DuelMode('jojo','master'),'kusuna',{diff:'normal'})" 3000 "AUTO()" "Game.player.hp+' '+Game.mode.opp.hp" 300`.
-Headless frame rate is meaningless in the container (software compositing); measure JS cost by timing `Render.frame`/`Main.update` directly.
+Headless frame rate is meaningless in the container (software compositing); measure JS cost by timing `Render.frame`/`Main.update` directly — compare builds with `node tests/abbench.js <a.html> <b.html>` (interleaved, far less noisy than separate runs). `tests/dmgsources.js` breaks down damage taken per source in a chapter.
+Stepped simulations: headless focus/pointer-lock events can set `Game.paused`; long sims should clear it each frame (see `tests/soak.js`). Click pause-menu buttons by coordinates (`boundingBox` + `mouse.click`), not `locator.click`.
 
 ## Continuation notes (for the next session)
 Everything in the original directive is implemented and tested except what ROADMAP.md marks 🟡/⬜. Highest-value next steps:
+0. v1.2.0 awaits the owner's approval to merge into `main` (a PR exists); do not merge or deploy without it.
 1. Human playtest notes → balance (per-fighter damage numbers live in `characters.js`; enemy stats in `enemies.js`; global sorc-vs-sorc scale in `hit()` in `world.js`).
 2. Real-hardware performance pass on a Chromebook (Low preset). Hot path: `Render.frame` floor casting.
 3. Replace provisional fighter names before any public release (data-only change).
-4. Optional: gamepad/touch support (Input layer in `config.js`).
+4. Real-device checks for touch controls (iOS Safari, Android Chrome); optional gamepad support (Input layer in `config.js`).
 Commit on `claude/stoic-pascal-zxjfw1`; do not open a PR unless asked.

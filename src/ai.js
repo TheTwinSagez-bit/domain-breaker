@@ -63,7 +63,7 @@ const AI = {
       AB.proj(a, Object.assign({ dmg: atk.dmg, noAnim: true, sound: 'shoot', pitch: a.pitch, life: 3, target: atk.proj.homing ? t : undefined, trail: true }, atk.proj));
       if (atk.proj.homing) Game.projs[Game.projs.length - 1].target = t;
     } else {
-      a.a = angTo(a.x, a.y, t.x, t.y);
+      if (!(a.def && a.def.behavior === 'defensive')) a.a = angTo(a.x, a.y, t.x, t.y); // v1.2 fix: snapping let shellbacks re-face you every swing, making flanking ineffective
       AB.melee(a, { dmg: atk.dmg * (a.dmgMul || 1), range: atk.range + 0.15, arc: 1.4, kb: atk.kb || 2, stag: atk.stag || 8, type: atk.type || 'phys', status: atk.status, sound: 'swing', pitch: a.pitch });
     }
   },

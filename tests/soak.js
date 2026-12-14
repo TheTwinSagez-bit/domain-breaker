@@ -1,0 +1,37 @@
+// Soak test (v1.2.0 M6): long stepped Survival run with an autopilot, rendering every frame, to catch memory leaks,
+// unbounded arrays and frame-time degradation. node tests/soak.js [simulated-minutes=10] [preset=low]
+// Reports per simulated minute: JS heap after GC, ms per frame (update+render+HUD), live entity counts.
+const { chromium } = require('playwright'); const path = require('path');
+const MIN = +process.argv[2] || 10, PRESET = process.argv[3] || 'low';
+(async () => {
+  const b = await chromium.launch({ args: ['--js-flags=--expose-gc', '--enable-precise-memory-info'] }); const pg = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = []; pg.on('pageerror', e => errors.push(String(e)));
+  await pg.goto('file://' + path.join(__dirname, '..', 'index.html')); await pg.waitForFunction(() => typeof Main !== 'undefined' && Main.ready, null, { timeout: 60000 });
+  await pg.evaluate(p => { Main.loop = () => { }; Settings.applyPreset(p); Settings.s.autoRes = false; Modes.start(SurvivalMode(), 'jojo', {}); Game.uiOpen = false; Render.resize(); window.__rows = []; }, PRESET);
+  for (let m = 0; m < MIN; m++) {
+    const row = await pg.evaluate(minute => {
+      const G = Game, p = G.player; let ms = 0, worst = 0;
+      for (let i = 0; i < 3600; i++) {
+        p.hp = p.maxHp; p.dead = false; G.paused = false; // immortal autopilot; headless focus/pointer-lock events must not pause the stepped run
+        if (G.uiOpen) { const c = document.querySelector('.overlay .card'); if (c) c.click(); }
+        const t = nearestEnemyOfTeam(0, p.x, p.y, 40, p);
+        if (t) { p.a = angTo(p.x, p.y, t.x, t.y); if (dist(p.x, p.y, t.x, t.y) > 1.6) Input.down.add('KeyW'); else Input.down.delete('KeyW'); Input.down.add('Mouse0'); if (i % 90 === 0) { Input.pressed.add('KeyQ'); Input.pressed.add('KeyE'); } if (i % 600 === 0) { p.en = p.maxEn; p.adren = 100; Input.pressed.add('KeyF'); } }
+        else { Input.down.delete('KeyW'); Input.down.delete('Mouse0'); }
+        const t0 = performance.now(); Main.update(1 / 60); Render.frame(p, 1 / 60); HUD.draw(1 / 60); const d = performance.now() - t0; ms += d; if (d > worst) worst = d;
+        Input.endFrame(); if (G.over) break;
+      }
+      if (window.gc) window.gc();
+      const heap = performance.memory ? +(performance.memory.usedJSHeapSize / 1048576).toFixed(1) : null;
+      return { minute: minute + 1, heapMB: heap, msPerFrame: +(ms / 3600).toFixed(2), worstMs: +worst.toFixed(1), wave: G.mode.wave, actors: G.actors.length, live: G.actors.filter(a => !a.dead).length, parts: G.parts.length, projs: G.projs.length, zones: G.zones.length, timers: G.timers.length, floats: G.floats.length, lights: G.lights.length, domains: G.domains.length, msgs: G.msgs.length, time: +G.time.toFixed(0), hitstop: +(G.hitstop || 0).toFixed(2), slowmo: G.slowmo, uiOpen: G.uiOpen, paused: G.paused, state: G.mode.state, pcast: !!p.casting, px: +p.x.toFixed(1), hurtDirs: G.hurtDirs.length, hurtLog: G.hurtLog.length, over: G.over, errors: Main.errors.length };
+    }, m);
+    console.log(JSON.stringify(row)); await pg.evaluate(r => window.__rows.push(r), row);
+    if (row.over) break;
+  }
+  const rows = await pg.evaluate(() => window.__rows);
+  const first = rows[Math.min(1, rows.length - 1)], last = rows[rows.length - 1];
+  const heapGrowth = first.heapMB ? (last.heapMB - first.heapMB) / first.heapMB : 0;
+  const bounded = rows.every(r => r.msgs <= 5 && r.hurtDirs <= 6 && r.hurtLog <= 3 && r.parts < 4000 && r.floats < 500 && r.timers < 500 && r.actors < 400);
+  const ok = !errors.length && !last.errors && heapGrowth < 0.35 && bounded && last.msPerFrame < Math.max(4, first.msPerFrame * 3);
+  console.log({ minutes: rows.length, heapFirstMB: first.heapMB, heapLastMB: last.heapMB, heapGrowth: +(heapGrowth * 100).toFixed(1) + '%', msFirst: first.msPerFrame, msLast: last.msPerFrame, bounded, pageErrors: errors.slice(0, 3), ok });
+  await b.close(); process.exit(ok ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

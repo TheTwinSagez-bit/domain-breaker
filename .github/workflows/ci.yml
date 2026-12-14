@@ -27,5 +27,11 @@ jobs:
       - run: node tests/campaign.js
       - run: node tests/download.js
       - run: node tests/save.js
+      - run: node tests/settings.js
+      - run: node tests/combat.js
+      - run: node tests/ui.js
+      - run: node tests/touch.js
+      - run: node tests/qa.js
+      - run: node tests/soak.js 3
       - run: node tests/input.js
       - run: node tests/embed.js _site

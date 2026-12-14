@@ -56,10 +56,15 @@ const HUD = {
     if (G.flash > 0) { c.globalAlpha = clamp(G.flash, 0, 0.7); c.fillStyle = G.flashCol; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
     if (p.veil > 0) { c.strokeStyle = 'rgba(150,200,255,0.5)'; c.lineWidth = 6; c.beginPath(); c.arc(W / 2, H / 2, H * 0.45, 0, TAU); c.stroke(); this.text('HOLLOW VEIL ' + p.veil.toFixed(1), W / 2, H - 150, '#9cf', 13, 'center'); }
     // damage direction indicators
-    for (const h of G.hurtDirs) { const ra = angDiff(p.a, h.a) - Math.PI / 2; const x = W / 2 + Math.cos(ra) * 120, y = H / 2 + Math.sin(ra) * 120; c.globalAlpha = h.t; c.fillStyle = '#f22'; c.save(); c.translate(x, y); c.rotate(ra); c.beginPath(); c.moveTo(12, 0); c.lineTo(-6, -10); c.lineTo(-6, 10); c.fill(); c.restore(); c.globalAlpha = 1; }
+    if (Settings.s.hurtDir) for (const h of G.hurtDirs) { const ra = angDiff(p.a, h.a) - Math.PI / 2; c.globalAlpha = h.t * 0.85; c.strokeStyle = '#ff2a2a'; c.lineWidth = h.big ? 10 : 6; c.beginPath(); c.arc(W / 2, H / 2, 150, ra - 0.32, ra + 0.32); c.stroke(); c.globalAlpha = 1; }
+    for (const h of Settings.s.hurtDir ? G.hurtDirs : []) { const ra = angDiff(p.a, h.a) - Math.PI / 2; const x = W / 2 + Math.cos(ra) * 120, y = H / 2 + Math.sin(ra) * 120; c.globalAlpha = h.t; c.fillStyle = '#f22'; c.save(); c.translate(x, y); c.rotate(ra); c.beginPath(); c.moveTo(12, 0); c.lineTo(-6, -10); c.lineTo(-6, 10); c.fill(); c.restore(); c.globalAlpha = 1; }
+    // hazard underfoot: coloured floor-edge glow + plain-language warning
+    if (G.hazardWarn && G.hazardWarn.t > 0) { const hw = G.hazardWarn; const g2 = c.createLinearGradient(0, H, 0, H - 90); g2.addColorStop(0, hw.col); g2.addColorStop(1, 'rgba(0,0,0,0)'); c.globalAlpha = 0.35 + Math.sin(G.time * 10) * 0.1; c.fillStyle = g2; c.fillRect(0, H - 90, W, 90); c.globalAlpha = 1;
+      this.text('⚠ STANDING IN ' + hw.name.toUpperCase() + ' — MOVE OFF IT', W / 2, H / 2 + 92, hw.col, 16, 'center'); }
     // ---- crosshair & rift ring ----
     if (Settings.s.crosshair) {
       const cx = W / 2, cy = H / 2; c.fillStyle = G.hitMark > 0 ? '#ff4' : '#fff'; c.fillRect(cx - 1, cy - 8, 2, 5); c.fillRect(cx - 1, cy + 3, 2, 5); c.fillRect(cx - 8, cy - 1, 5, 2); c.fillRect(cx + 3, cy - 1, 5, 2);
+      if (G.hitBlock > 0) { c.strokeStyle = '#9ab'; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, 13, 0, TAU); c.stroke(); }
       if (G.hitMark > 0) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx - 12, cy - 12); c.lineTo(cx - 6, cy - 6); c.moveTo(cx + 12, cy - 12); c.lineTo(cx + 6, cy - 6); c.moveTo(cx - 12, cy + 12); c.lineTo(cx - 6, cy + 6); c.moveTo(cx + 12, cy + 12); c.lineTo(cx + 6, cy + 6); c.stroke(); }
       const dtR = p.riftAt - G.time; const win = (p.kit.riftWindow || 0.07) * (p.data.riftBonus || 1);
       if (dtR > -win && dtR < 0.42 && !(p.k.primary.ranged)) { const r = 8 + Math.max(0, dtR) * 90; const inW = Math.abs(dtR) <= win; c.strokeStyle = inW ? '#ff2040' : 'rgba(255,255,255,0.6)'; c.lineWidth = inW ? 3 : 1.5; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke(); }
@@ -81,6 +86,8 @@ const HUD = {
     let my = 130; for (const m of G.msgs) { c.globalAlpha = clamp(m.t / m.max * 3, 0, 1); this.text(m.text, W / 2, my, m.col, 15, 'center'); my += 20; } c.globalAlpha = 1;
     // ---- bottom-left: portrait + bars ----
     const port = PORTRAIT[p.kit.id]; const py = H - 106;
+    // damage-source readout: what has hurt you in the last few seconds
+    if (G.hurtLog) { let hy = py - 10; for (const e of G.hurtLog) { if (e.t <= 0) continue; c.globalAlpha = clamp(e.t, 0, 1); this.text('-' + Math.round(e.dmg) + '  ' + e.label, 14, hy, e.col, 13); hy -= 17; } c.globalAlpha = 1; }
     c.fillStyle = '#000'; c.fillRect(12, py - 2, 92, 92); if (port) { c.imageSmoothingEnabled = false; c.drawImage(port, 14, py, 88, 88); }
     this.text(p.kit.name.toUpperCase(), 112, py + 12, p.kit.vis.fx, 15);
     this.bar(112, py + 20, 230, 16, p.hp / p.maxHp, p.hp < p.maxHp * 0.3 ? '#ff2a2a' : '#d62040', '#2a0810', 'HP ' + Math.ceil(p.hp) + '/' + Math.round(p.maxHp), p.ghostHp / p.maxHp);
@@ -94,7 +101,7 @@ const HUD = {
     for (const b of p.buffs) { if (b.id === 'zone') { c.fillStyle = '#ff2040'; c.fillRect(sx, py + 72, 28, 14); this.text('ZON', sx + 14, py + 83, '#000', 10, 'center', true, false); sx += 31; } }
     if (G.keys.red) { c.fillStyle = '#e22'; c.fillRect(350, py + 20, 14, 14); this.text('KEY', 357, py + 46, '#e22', 10, 'center'); }
     // ---- bottom-center: ability bar ----
-    const slots = [['primary', 'LMB'], ['secondary', 'RMB'], ['q'], ['e'], ['r'], ['g', 'guard'], ['f', 'domain']];
+    const slots = Touch.shown ? [] : [['primary', 'LMB'], ['secondary', 'RMB'], ['q'], ['e'], ['r'], ['g', 'guard'], ['f', 'domain']];
     const sw = 50, gap = 6; let bx = W - 14 - slots.length * (sw + gap); const byy = H - 62;
     for (const [slot, act] of slots) {
       const ab = p.k[slot]; if (!ab) continue;
@@ -111,7 +118,7 @@ const HUD = {
       const words = ab.name.split(/[\s:'-]+/).filter(Boolean); const abbr = words.length > 1 ? words[0][0] + words[1][0] : ab.name.slice(0, 2);
       this.text(abbr.toUpperCase(), bx + sw / 2, byy + 32, ready ? '#fff' : '#777', 18, 'center');
       if (cd > 0 && maxcd > 0) { c.fillStyle = 'rgba(0,0,0,0.6)'; c.beginPath(); c.moveTo(bx + sw / 2, byy + sw / 2); c.arc(bx + sw / 2, byy + sw / 2, sw * 0.7, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(cd / maxcd, 0, 1)); c.fill(); if (cd > 0.5) this.text(Math.ceil(cd) + '', bx + sw / 2, byy + 38, '#fff', 18, 'center'); }
-      this.text(keyName(Settings.s.keys[keyAct][0]), bx + 3, byy + 12, '#ffd84a', 11);
+      this.text(keyName(((Settings.s.keys[keyAct] || DEFAULT_KEYS[keyAct] || [])[0]) || ''), bx + 3, byy + 12, '#ffd84a', 11);
       if (ab.cost && p.maxEn > 0) this.text(Math.round(ab.cost * p.mods.costMul) + '', bx + sw - 3, byy + sw - 4, '#7cf', 10, 'right');
       if (isDom) this.text(ab.type === 'transform' ? 'ULT' : 'DOMAIN', bx + sw / 2, byy - 6, col, 10, 'center');
       bx += sw + gap;
@@ -124,7 +131,7 @@ const HUD = {
       this.text('res ' + Render.W + 'x' + Render.H + '  actors ' + G.actors.length + '  proj ' + G.projs.length + '  parts ' + G.parts.length + '  spr ' + Render.stats.sprites, 12, 36, '#aaa', 11);
       this.text('domains ' + G.domains.length + '  zones ' + G.zones.length + '  preset ' + Settings.s.preset + '  res ' + Render.W + 'x' + Render.H + (Settings.s.autoRes ? ' (auto ' + Math.round(Main.resScale * 100) + '%)' : '') + '  v' + VERSION + ' ' + BUILD.commit, 12, 50, '#aaa', 11);
     }
-    if (G.training.on) this.text('TRAINING — [' + keyName(Settings.s.keys.panel[0]) + '] options', 12, Settings.s.showFps ? 66 : 20, '#9cf', 12);
+    if (G.training.on && !Touch.shown) this.text('TRAINING — [' + keyName(Settings.s.keys.panel[0]) + '] options', 12, Settings.s.showFps ? 66 : 20, '#9cf', 12);
   },
   minimap(x, y, size) {
     const c = this.ctx, m = Game.map, p = Game.player; const R = 12; const cs = size / (R * 2);

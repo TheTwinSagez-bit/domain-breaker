@@ -18,17 +18,33 @@ const DEFAULT_KEYS = {
 };
 const DEFAULT_SETTINGS = {
   preset: 'medium', renderW: 426, floorTex: true, particles: 0.7, lighting: true, sky: true, fpsCap: 60,
-  fov: 70, sens: 1.0, keyTurn: 2.6, master: 0.8, sfx: 0.85, music: 0.45, shake: 1.0, showFps: false,
+  fov: 70, sens: 1.0, keyTurn: 3.4, master: 0.8, sfx: 0.85, music: 0.45, shake: 1.0, showFps: false,
   dmgNumbers: true, crosshair: true, minimap: true, difficulty: 'normal', headBob: true, hitstop: true, autoRes: true,
+  dmgFx: 1.0, hurtDir: true, settingsVer: 2,
+  touchUi: 'auto', touchSens: 1.0, touchSize: 1.0, // touch controls: auto-detect / on / off, look speed, button size // v1.2: damage screen-effect intensity (0 = off), directional damage indicators
   keys: null,
 };
 const Settings = {
   s: null,
   init(saved) {
-    this.s = Object.assign({}, DEFAULT_SETTINGS, saved || {});
-    const k = {};
-    for (const a in DEFAULT_KEYS) k[a] = (this.s.keys && this.s.keys[a]) ? this.s.keys[a].slice() : DEFAULT_KEYS[a].slice();
-    this.s.keys = k;
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) saved = {};
+    this.s = Object.assign({}, DEFAULT_SETTINGS, saved);
+    // defensive: any setting whose saved value has the wrong type (old/corrupt saves) falls back to its default
+    for (const k in DEFAULT_SETTINGS) { if (k === 'keys') continue; const d = DEFAULT_SETTINGS[k]; if (d !== null && typeof this.s[k] !== typeof d) this.s[k] = d; if (typeof d === 'number' && !isFinite(this.s[k])) this.s[k] = d; }
+    this.s.keys = Settings.sanitizeKeys(saved.keys);
+    // v1.1 -> v1.2: keyboard turning was too slow; move players still on the old default to the new one
+    if (!(saved.settingsVer >= 2) && saved.keyTurn === 2.6) this.s.keyTurn = DEFAULT_SETTINGS.keyTurn;
+    if (!['auto', 'on', 'off'].includes(this.s.touchUi)) this.s.touchUi = 'auto'; this.s.touchSens = clamp(this.s.touchSens, 0.3, 3); this.s.touchSize = clamp(this.s.touchSize, 0.7, 1.4);
+    this.s.keyTurn = clamp(this.s.keyTurn, 1, 8); this.s.dmgFx = clamp(this.s.dmgFx, 0, 1); this.s.settingsVer = 2;
+  },
+  // key bindings: keep only valid saved codes per known action; missing/malformed/outdated entries use DEFAULT_KEYS
+  sanitizeKeys(keys) {
+    const k = {}; const src = keys && typeof keys === 'object' && !Array.isArray(keys) ? keys : {};
+    for (const a in DEFAULT_KEYS) {
+      const v = src[a]; const list = Array.isArray(v) ? v.filter(c => typeof c === 'string' && c.length > 0 && c.length < 40).slice(0, 2) : [];
+      k[a] = list.length ? list : DEFAULT_KEYS[a].slice();
+    }
+    return k;
   },
   applyPreset(p) {
     Object.assign(this.s, PRESETS[p]); this.s.preset = p;
@@ -45,6 +61,7 @@ const DIFFICULTY = {
 // ---------- input ----------
 const Input = {
   down: new Set(), pressed: new Set(), released: new Set(), mdx: 0, mdy: 0, locked: false, canvas: null,
+  vdown: new Set(), vpressed: new Set(), vreleased: new Set(), tmove: { f: 0, s: 0 }, // touch controls (touch.js): actions by name + analog stick
   listeners: [], rebinding: null, anyKey: null,
   // embed support: when the host page blocks pointer lock (e.g. a sandboxed iframe) we fall back to free-mouse look
   embedded: (() => { try { return window.top !== window; } catch (e) { return true; } })(),
@@ -53,7 +70,7 @@ const Input = {
     this.canvas = canvas;
     const onKey = (e, isDown) => {
       const code = e.code;
-      if (this.rebinding && isDown) { e.preventDefault(); const cb = this.rebinding; this.rebinding = null; cb(code); return; }
+      if (this.rebinding && isDown) { e.preventDefault(); e.dbRebind = true; const cb = this.rebinding; this.rebinding = null; cb(code); return; } // dbRebind: menus ignore the key that finished a rebind
       if (isDown) { if (!this.down.has(code)) this.pressed.add(code); this.down.add(code); if (this.anyKey) this.anyKey(code, e); }
       else { this.down.delete(code); this.released.add(code); }
       if (Game.active && (code === 'Tab' || code === 'Space' || code.startsWith('Arrow') || (code === 'KeyF' && e.ctrlKey === false))) e.preventDefault();
@@ -84,19 +101,24 @@ const Input = {
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
-      if (was && !this.locked && Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true);
+      if (this.locked) this.lockAt = performance.now();
+      // a capture lost within 300 ms of being granted is a browser/host glitch, not the player pressing Esc: don't pause for it
+      if (was && !this.locked && performance.now() - (this.lockAt || 0) > 300 && Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true);
     });
   },
   lock() {
     try { window.focus(); } catch (e) { }
-    if (this.lockFailed || !this.canvas.requestPointerLock) { this.lockFailed = true; this.freeLook = true; return; }
+    if (typeof Touch !== 'undefined' && Touch.active()) return; // touch play never captures the pointer
+    if (!this.canvas.requestPointerLock) { this.lockFailed = true; this.freeLook = true; return; }
+    // after a failure keep playing in free-look, but quietly retry on later clicks (some hosts only allow capture after interaction)
+    if (this.lockFailed) { const now = performance.now(); if (now - (this.lastTry || 0) < 1500) return; this.lastTry = now; }
     try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { if (!this.lockFailed) { this.lockFailed = true; this.freeLook = true; if (typeof UI !== 'undefined' && UI.lockBlocked) UI.lockBlocked(); } }); } catch (e) { this.lockFailed = true; this.freeLook = true; }
   },
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
-  is(action) { const ks = Settings.s.keys[action]; for (let i = 0; i < ks.length; i++) if (this.down.has(ks[i])) return true; return false; },
-  hit(action) { const ks = Settings.s.keys[action]; for (let i = 0; i < ks.length; i++) if (this.pressed.has(ks[i])) return true; return false; },
-  up(action) { const ks = Settings.s.keys[action]; for (let i = 0; i < ks.length; i++) if (this.released.has(ks[i])) return true; return false; },
-  endFrame() { this.pressed.clear(); this.released.clear(); this.mdx = 0; this.mdy = 0; },
+  is(action) { if (this.vdown.has(action)) return true; const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.down.has(ks[i])) return true; return false; },
+  hit(action) { if (this.vpressed.has(action)) return true; const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.pressed.has(ks[i])) return true; return false; },
+  up(action) { if (this.vreleased.has(action)) return true; const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.released.has(ks[i])) return true; return false; },
+  endFrame() { this.pressed.clear(); this.released.clear(); this.vpressed.clear(); this.vreleased.clear(); this.mdx = 0; this.mdy = 0; },
 };
 function keyName(code) {
   if (!code) return '—';
