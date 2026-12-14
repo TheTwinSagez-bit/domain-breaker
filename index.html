@@ -114,7 +114,7 @@ body.presplash .tmenu, body.presplash .tfoot, body.presplash .hostbar { visibili
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"515c0c7","date":"2026-12-14"};
+const BUILD_INFO = {"commit":"4f07c9d","date":"2026-12-14"};
 
 // ---- util.js ----
 'use strict';
@@ -266,8 +266,9 @@ const DEFAULT_KEYS = {
 };
 const DEFAULT_SETTINGS = {
   preset: 'medium', renderW: 426, floorTex: true, particles: 0.7, lighting: true, sky: true, fpsCap: 60,
-  fov: 70, sens: 1.0, keyTurn: 2.6, master: 0.8, sfx: 0.85, music: 0.45, shake: 1.0, showFps: false,
+  fov: 70, sens: 1.0, keyTurn: 3.4, master: 0.8, sfx: 0.85, music: 0.45, shake: 1.0, showFps: false,
   dmgNumbers: true, crosshair: true, minimap: true, difficulty: 'normal', headBob: true, hitstop: true, autoRes: true,
+  dmgFx: 1.0, hurtDir: true, settingsVer: 2, // v1.2: damage screen-effect intensity (0 = off), directional damage indicators
   keys: null,
 };
 const Settings = {
@@ -278,6 +279,9 @@ const Settings = {
     // defensive: any setting whose saved value has the wrong type (old/corrupt saves) falls back to its default
     for (const k in DEFAULT_SETTINGS) { if (k === 'keys') continue; const d = DEFAULT_SETTINGS[k]; if (d !== null && typeof this.s[k] !== typeof d) this.s[k] = d; if (typeof d === 'number' && !isFinite(this.s[k])) this.s[k] = d; }
     this.s.keys = Settings.sanitizeKeys(saved.keys);
+    // v1.1 -> v1.2: keyboard turning was too slow; move players still on the old default to the new one
+    if (!(saved.settingsVer >= 2) && saved.keyTurn === 2.6) this.s.keyTurn = DEFAULT_SETTINGS.keyTurn;
+    this.s.keyTurn = clamp(this.s.keyTurn, 1, 8); this.s.dmgFx = clamp(this.s.dmgFx, 0, 1); this.s.settingsVer = 2;
   },
   // key bindings: keep only valid saved codes per known action; missing/malformed/outdated entries use DEFAULT_KEYS
   sanitizeKeys(keys) {
@@ -1317,7 +1321,7 @@ function resetWorld(map) {
   const G = Game;
   G.map = map; G.actors = []; G.projs = []; PARTPOOL.push(...G.parts); G.parts = []; G.zones = []; G.timers = []; G.floats = []; G.lights = []; G.domains = [];
   G.time = 0; G.score = 0; G.kills = 0; G.shake = 0; G.flash = 0; G.hitstop = 0; G.over = false; G.paused = false; G.keys = {}; G.flow = null; G.flowT = 0; G.msgs = []; G.banner = null; G.bossBar = null; G.slowmo = 1;
-  G.hurtDirs = []; G.hitMark = 0; G.clash = null; G.domainCasting = null;
+  G.hurtDirs = []; G.shellHint = false; G.hurtLog = []; G.hazardWarn = null; G.hitBlock = 0; G.hitMark = 0; G.clash = null; G.domainCasting = null;
   G.grid = new Array(map.w * map.h); for (let i = 0; i < G.grid.length; i++) G.grid[i] = [];
   G.run = { kills: 0, dmgDealt: 0, dmgTaken: 0, domains: 0, clashesWon: 0, rifts: 0, secrets: 0, relics: 0, time: 0, maxCombo: 0, xp: 0 };
 }
@@ -1455,7 +1459,7 @@ function tickStatuses(a, dt) {
     if (S.dot && s.v) {
       const dmg = s.v * dt * (S.stack ? s.stacks : 1);
       s.acc = (s.acc || 0) + dmg;
-      if (s.acc >= 2) { hit(s.src && !s.src.dead ? s.src : null, a, s.acc, { type: S.type || 'true', dot: true, noKb: true, noFlash: true, col: S.col, noCrit: true }); s.acc = 0; }
+      if (s.acc >= 2) { hit(s.src && !s.src.dead ? s.src : null, a, s.acc, { type: S.type || 'true', dot: true, noKb: true, noFlash: true, col: S.col, noCrit: true, status: S.name || (k[0].toUpperCase() + k.slice(1)) }); s.acc = 0; }
     }
     if (k === 'framed' && (Math.abs(a.moveX) + Math.abs(a.moveY) > 0.1) && a.team === 1) { }
     s.t -= dt; if (s.t <= 0) delete a.st[k];
@@ -1543,8 +1547,14 @@ function hit(src, t, dmg, o = {}) {
   // stats
   if (isPlayerS) { G.run.dmgDealt += dmg; if (G.player && t.kind !== 'prop') { G.player.adren = Math.min(100, (G.player.adren || 0) + dmg * 0.18); } if (!o.dot) G.hitMark = crit ? 0.25 : 0.15; }
   if (isPlayerT) {
-    G.run.dmgTaken += dmg; G.flash = Math.min(0.45, 0.1 + dmg / 60); G.flashCol = '#c00'; addShake(Math.min(1, dmg / 30));
-    if (src) G.hurtDirs.push({ a: angTo(t.x, t.y, src.x, src.y), t: 1 });
+    G.run.dmgTaken += dmg;
+    // screen effects: brief, scaled by the "Damage screen effects" setting; damage-over-time ticks only tint the edges faintly
+    const fx = Settings.s.dmgFx; const dotK = o.dot ? 0.3 : 1;
+    if (fx > 0) { G.flash = Math.max(G.flash, Math.min(0.4, 0.08 + dmg / 70) * fx * dotK); G.flashCol = o.dot && o.col ? o.col : '#c00'; }
+    if (!o.dot) addShake(Math.min(1, dmg / 30) * (0.35 + 0.65 * fx));
+    // direction: from the attacker for direct hits (DoT ticks have no meaningful direction)
+    if (src && !o.dot) { const sx = o.x !== undefined ? o.x : src.x, sy = o.y !== undefined ? o.y : src.y; G.hurtDirs.push({ a: angTo(t.x, t.y, sx, sy), t: 1, big: dmg >= 15 }); }
+    noteHurt(src, dmg, o);
     t.adren = Math.min(100, (t.adren || 0) + dmg * 0.25);
     Audio.play('hurt', 1, 0.6); Progress.noDamage = false;
   }
@@ -1645,6 +1655,17 @@ function fxLine(x0, y0, x1, y1, col, z = 0.5, n) {
 }
 function floatText(x, y, text, col, t = 0.8, big) { if (!Settings.s.dmgNumbers && /^[+\d]/.test(text)) return; Game.floats.push({ x: x + rand(-0.15, 0.15), y: y + rand(-0.15, 0.15), z: 0.9, text: String(text), col, t, max: t, big }); }
 function addLight(x, y, r, col, t) { if (!Settings.s.lighting) return; Game.lights.push({ x, y, r, col: hexToRgb(col), t, max: t }); if (Game.lights.length > 12) Game.lights.shift(); }
+// damage-source readout for the HUD ("what is hurting me?"): merges repeated ticks from the same source
+function noteHurt(src, dmg, o) {
+  const G = Game; const s = src && (src.owner && !src.owner.dead ? src.owner : src);
+  let label, col = o.col || '#f66';
+  if (o.hazard) label = o.hazard;
+  else if (o.status) label = o.status + (s && s.name ? ' (' + s.name + ')' : '');
+  else if (s) label = s.name || (s.kit && s.kit.name) || 'Enemy';
+  else label = 'Damage over time';
+  const L = G.hurtLog || (G.hurtLog = []); const e = L.find(x => x.label === label);
+  if (e) { e.dmg += dmg; e.t = 2.5; } else { L.unshift({ label, dmg, t: 2.5, col }); if (L.length > 3) L.length = 3; }
+}
 function addShake(v) { Game.shake = Math.max(Game.shake, v * Settings.s.shake); }
 function after(t, fn) { Game.timers.push({ t, fn }); }
 
@@ -1752,7 +1773,8 @@ function physicsActor(a, dt) {
     const H = HAZARD_INFO[hz];
     if (H.dps && !a.immune[H.status[0]] && !(a.immune.lava && hz === HZ.LAVA)) {
       a.hzAcc = (a.hzAcc || 0) + H.dps * dt;
-      if (a.hzAcc >= 4) { hit(null, a, a.hzAcc, { type: 'true', noKb: true, noCrit: true, dot: true, col: H.glow }); a.hzAcc = 0; addStatus(a, H.status[0], H.status[1], H.status[2]); }
+      if (a === Game.player) Game.hazardWarn = { name: H.name, col: H.glow, t: 0.25 };
+      if (a.hzAcc >= 4) { hit(null, a, a.hzAcc, { type: 'true', noKb: true, noCrit: true, dot: true, col: H.glow, hazard: H.name }); a.hzAcc = 0; addStatus(a, H.status[0], H.status[1], H.status[2]); }
     } else if (!H.dps) addStatus(a, H.status[0], H.status[1], H.status[2]);
   }
 }
@@ -2831,7 +2853,7 @@ const ENEMIES = {
   spitter: { name: 'Spitter', hp: 45, spd: 2.3, behavior: 'ranged', keep: [4, 8], atk: { dmg: 10, windup: 0.55, cd: 1.9, proj: { speed: 9, kind: 'orb', color: '#9f3', status: [['poison', 3, 3]], type: 'energy' } }, score: 60, xp: 7, poise: 12, pitch: 1.3, growl: 'shriek' },
   skitter: { name: 'Skitter', hp: 25, spd: 4.8, r: 0.22, behavior: 'fast', atk: { dmg: 7, range: 0.95, windup: 0.15, cd: 0.7, kb: 1 }, score: 30, xp: 3, poise: 4, pitch: 1.8, growl: 'shriek' },
   shellback: { name: 'Shellback', hp: 130, spd: 1.8, r: 0.38, behavior: 'defensive', armor: 0.15, frontBlock: 0.85, atk: { dmg: 16, range: 1.35, windup: 0.5, cd: 1.6, kb: 8 }, score: 90, xp: 10, poise: 60, mass: 2, pitch: 0.7, growl: 'growl',
-    onHurt(a, src, dmg, o) { if (src && !o.unblockable && !o.sureHit && !o.dot && Math.abs(angDiff(a.a, angTo(a.x, a.y, o.x !== undefined ? o.x : src.x, o.y !== undefined ? o.y : src.y))) < 1.1 && !isStunned(a)) { if (chance(0.3)) floatText(a.x, a.y, 'SHELL', '#9ab', 0.4); Audio.play('block', 0.7, 0.4, a.x, a.y); return dmg * 0.15; } return dmg; } },
+    onHurt(a, src, dmg, o) { if (src && !o.unblockable && !o.sureHit && !o.dot && Math.abs(angDiff(a.a, angTo(a.x, a.y, o.x !== undefined ? o.x : src.x, o.y !== undefined ? o.y : src.y))) < 1.1 && !isStunned(a)) { if (!(a.shellT > Game.time)) { floatText(a.x, a.y, 'SHELL', '#9ab', 0.5); a.shellT = Game.time + 0.5; } Audio.play('block', 0.7, 0.4, a.x, a.y); const sa = src.owner || src; if (sa === Game.player) { Game.hitBlock = 0.2; if (!Game.shellHint) { Game.shellHint = true; Game.msg('Shellbacks block hits from the front — strike their sides or back', '#9ab', 4); } } return dmg * 0.15; } return dmg; } },
   brood: { name: 'Broodmother', hp: 110, spd: 1.5, r: 0.4, behavior: 'summoner', spawn: 'skitter', spawnCd: 4.5, maxSpawn: 4, keep: [5, 9], atk: { dmg: 10, range: 1.2, windup: 0.4, cd: 1.5 }, score: 120, xp: 14, poise: 40, mass: 2, pitch: 0.8, growl: 'growl' },
   brute: { name: 'Brute', hp: 260, spd: 1.9, r: 0.45, behavior: 'heavy', atk: { dmg: 28, range: 1.7, windup: 0.7, cd: 2.2, kb: 10, stag: 30 }, charge: { dmg: 30, cd: 6 }, slam: { dmg: 26, r: 2.4, cd: 7 }, score: 200, xp: 25, poise: 120, mass: 3, pitch: 0.55, growl: 'growl' },
   hexer: { name: 'Hexer', hp: 80, spd: 2.4, behavior: 'hexer', keep: [5, 9], atk: { dmg: 14, windup: 0.6, cd: 2.2, proj: { speed: 8, kind: 'orb', color: '#c6f', homing: 2, status: [['silence', 2], ['slow', 2, 0.3]] } }, score: 140, xp: 16, poise: 25, pitch: 1.4, growl: 'shriek' },
@@ -3187,7 +3209,7 @@ const AI = {
       AB.proj(a, Object.assign({ dmg: atk.dmg, noAnim: true, sound: 'shoot', pitch: a.pitch, life: 3, target: atk.proj.homing ? t : undefined, trail: true }, atk.proj));
       if (atk.proj.homing) Game.projs[Game.projs.length - 1].target = t;
     } else {
-      a.a = angTo(a.x, a.y, t.x, t.y);
+      if (!(a.def && a.def.behavior === 'defensive')) a.a = angTo(a.x, a.y, t.x, t.y); // v1.2 fix: snapping let shellbacks re-face you every swing, making flanking ineffective
       AB.melee(a, { dmg: atk.dmg * (a.dmgMul || 1), range: atk.range + 0.15, arc: 1.4, kb: atk.kb || 2, stag: atk.stag || 8, type: atk.type || 'phys', status: atk.status, sound: 'swing', pitch: a.pitch });
     }
   },
@@ -3382,6 +3404,11 @@ function genDomainTex(style, c1, c2) {
 }
 
 const Render = {
+  // average colour of each hazard texture (packed ABGR), used for flat-shaded floors on the Low preset
+  hazardFlatColours() {
+    const out = {}; for (const hz in HAZARD_INFO) { const t = FLOORTEX[HAZARD_INFO[hz].tex]; if (!t) continue; let r = 0, g = 0, b = 0; const d = t.data; for (let i = 0; i < d.length; i++) { r += d[i] & 255; g += (d[i] >> 8) & 255; b += (d[i] >> 16) & 255; } const n = d.length; out[hz] = ((255 << 24) | ((b / n) << 16) | ((g / n) << 8) | (r / n)) >>> 0; }
+    return out;
+  },
   W: 426, H: 240, canvas: null, ctx: null, img: null, buf: null, zbuf: null, S: 1, horizon: 120, cam: null, skyCol: null, stats: { sprites: 0, parts: 0 },
   init(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false }); this.resize(); },
   resize() {
@@ -3434,6 +3461,9 @@ const Render = {
     const dcx = D ? D.x : 0, dcy = D ? D.y : 0, dR = D ? D.r * (D.active ? D.openT : 1) : 0;
     const [e1r, e1g, e1b] = env ? hexToRgb(env.color) : [0, 0, 0]; const [e2r, e2g, e2b] = env ? hexToRgb(env.color2) : [0, 0, 0];
     const tm = G.time;
+    // hazards: damaging floors pulse so they read clearly at any preset; flat floors use each hazard's average colour
+    const hzPulse = 0.6 + 0.22 * Math.sin(tm * 4), lavaB = 0.85 + 0.15 * Math.sin(tm * 3);
+    const hzFlat = this.hzFlat || (this.hzFlat = Render.hazardFlatColours());
     // domain floor rings: precompute colour by squared distance (avoids sqrt+sin per pixel — big win on slow CPUs)
     let ringR = null, ringG = null, ringB = null; const RQ = 16;
     if (env && envK > 0.5) {
@@ -3469,8 +3499,8 @@ const Render = {
           } else if (!tex) col = fogPack;
           else {
             let c2;
-            if (flat) c2 = tex.data[2080]; else c2 = tex.data[((((fy - cyi) * 64) | 0) & 63) * 64 + ((((fx - cxi) * 64) | 0) & 63)];
-            let bb = b; if (hz === HZ.LAVA) bb = Math.max(b, 0.85); else if (hz && hz !== HZ.WATER) bb = Math.max(b, 0.5);
+            if (flat) c2 = hz ? hzFlat[hz] : tex.data[2080]; else c2 = tex.data[((((fy - cyi) * 64) | 0) & 63) * 64 + ((((fx - cxi) * 64) | 0) & 63)];
+            let bb = b; if (hz === HZ.LAVA) bb = Math.max(b, lavaB); else if (hz && hz !== HZ.WATER) bb = Math.max(b, hzPulse);
             const ibb = 1 - bb;
             col = ((255 << 24) | ((((c2 >> 16) & 255) * bb + fb * ibb) << 16) | ((((c2 >> 8) & 255) * bb + fg * ibb) << 8) | ((c2 & 255) * bb + fr * ibb)) >>> 0;
           }
@@ -3760,10 +3790,15 @@ const HUD = {
     if (G.flash > 0) { c.globalAlpha = clamp(G.flash, 0, 0.7); c.fillStyle = G.flashCol; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
     if (p.veil > 0) { c.strokeStyle = 'rgba(150,200,255,0.5)'; c.lineWidth = 6; c.beginPath(); c.arc(W / 2, H / 2, H * 0.45, 0, TAU); c.stroke(); this.text('HOLLOW VEIL ' + p.veil.toFixed(1), W / 2, H - 150, '#9cf', 13, 'center'); }
     // damage direction indicators
-    for (const h of G.hurtDirs) { const ra = angDiff(p.a, h.a) - Math.PI / 2; const x = W / 2 + Math.cos(ra) * 120, y = H / 2 + Math.sin(ra) * 120; c.globalAlpha = h.t; c.fillStyle = '#f22'; c.save(); c.translate(x, y); c.rotate(ra); c.beginPath(); c.moveTo(12, 0); c.lineTo(-6, -10); c.lineTo(-6, 10); c.fill(); c.restore(); c.globalAlpha = 1; }
+    if (Settings.s.hurtDir) for (const h of G.hurtDirs) { const ra = angDiff(p.a, h.a) - Math.PI / 2; c.globalAlpha = h.t * 0.85; c.strokeStyle = '#ff2a2a'; c.lineWidth = h.big ? 10 : 6; c.beginPath(); c.arc(W / 2, H / 2, 150, ra - 0.32, ra + 0.32); c.stroke(); c.globalAlpha = 1; }
+    for (const h of Settings.s.hurtDir ? G.hurtDirs : []) { const ra = angDiff(p.a, h.a) - Math.PI / 2; const x = W / 2 + Math.cos(ra) * 120, y = H / 2 + Math.sin(ra) * 120; c.globalAlpha = h.t; c.fillStyle = '#f22'; c.save(); c.translate(x, y); c.rotate(ra); c.beginPath(); c.moveTo(12, 0); c.lineTo(-6, -10); c.lineTo(-6, 10); c.fill(); c.restore(); c.globalAlpha = 1; }
+    // hazard underfoot: coloured floor-edge glow + plain-language warning
+    if (G.hazardWarn && G.hazardWarn.t > 0) { const hw = G.hazardWarn; const g2 = c.createLinearGradient(0, H, 0, H - 90); g2.addColorStop(0, hw.col); g2.addColorStop(1, 'rgba(0,0,0,0)'); c.globalAlpha = 0.35 + Math.sin(G.time * 10) * 0.1; c.fillStyle = g2; c.fillRect(0, H - 90, W, 90); c.globalAlpha = 1;
+      this.text('⚠ STANDING IN ' + hw.name.toUpperCase() + ' — MOVE OFF IT', W / 2, H / 2 + 92, hw.col, 16, 'center'); }
     // ---- crosshair & rift ring ----
     if (Settings.s.crosshair) {
       const cx = W / 2, cy = H / 2; c.fillStyle = G.hitMark > 0 ? '#ff4' : '#fff'; c.fillRect(cx - 1, cy - 8, 2, 5); c.fillRect(cx - 1, cy + 3, 2, 5); c.fillRect(cx - 8, cy - 1, 5, 2); c.fillRect(cx + 3, cy - 1, 5, 2);
+      if (G.hitBlock > 0) { c.strokeStyle = '#9ab'; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, 13, 0, TAU); c.stroke(); }
       if (G.hitMark > 0) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx - 12, cy - 12); c.lineTo(cx - 6, cy - 6); c.moveTo(cx + 12, cy - 12); c.lineTo(cx + 6, cy - 6); c.moveTo(cx - 12, cy + 12); c.lineTo(cx - 6, cy + 6); c.moveTo(cx + 12, cy + 12); c.lineTo(cx + 6, cy + 6); c.stroke(); }
       const dtR = p.riftAt - G.time; const win = (p.kit.riftWindow || 0.07) * (p.data.riftBonus || 1);
       if (dtR > -win && dtR < 0.42 && !(p.k.primary.ranged)) { const r = 8 + Math.max(0, dtR) * 90; const inW = Math.abs(dtR) <= win; c.strokeStyle = inW ? '#ff2040' : 'rgba(255,255,255,0.6)'; c.lineWidth = inW ? 3 : 1.5; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke(); }
@@ -3785,6 +3820,8 @@ const HUD = {
     let my = 130; for (const m of G.msgs) { c.globalAlpha = clamp(m.t / m.max * 3, 0, 1); this.text(m.text, W / 2, my, m.col, 15, 'center'); my += 20; } c.globalAlpha = 1;
     // ---- bottom-left: portrait + bars ----
     const port = PORTRAIT[p.kit.id]; const py = H - 106;
+    // damage-source readout: what has hurt you in the last few seconds
+    if (G.hurtLog) { let hy = py - 10; for (const e of G.hurtLog) { if (e.t <= 0) continue; c.globalAlpha = clamp(e.t, 0, 1); this.text('-' + Math.round(e.dmg) + '  ' + e.label, 14, hy, e.col, 13); hy -= 17; } c.globalAlpha = 1; }
     c.fillStyle = '#000'; c.fillRect(12, py - 2, 92, 92); if (port) { c.imageSmoothingEnabled = false; c.drawImage(port, 14, py, 88, 88); }
     this.text(p.kit.name.toUpperCase(), 112, py + 12, p.kit.vis.fx, 15);
     this.bar(112, py + 20, 230, 16, p.hp / p.maxHp, p.hp < p.maxHp * 0.3 ? '#ff2a2a' : '#d62040', '#2a0810', 'HP ' + Math.ceil(p.hp) + '/' + Math.round(p.maxHp), p.ghostHp / p.maxHp);
@@ -4509,9 +4546,9 @@ const UI = {
       const fps = el('div', { class: 'row' }, el('b', {}, 'Frame limit: ')); for (const v of [30, 60, 144]) fps.append(this.btn(v + ' FPS', () => { s.fpsCap = v; this.saveSettings(); rerender(); }, 'small' + (s.fpsCap === v ? ' on' : '')));
       body.append(el('h3', {}, 'Graphics'), pr, el('p', { class: 'hint' }, 'LOW is recommended for Chromebooks and older laptops.'), slider('Render width', 'renderW', 240, 800, 2, v => v + 'px (' + Math.round(v * 9 / 16) + 'p)'), slider('Field of view', 'fov', 55, 100, 1, v => v + '°'), slider('Particles', 'particles', 0, 1, 0.05, v => Math.round(v * 100) + '%'), fps,
         check('Automatic resolution scaling (recommended)', 'autoRes'), check('Textured floors', 'floorTex'), check('Dynamic lighting', 'lighting'), check('Sky panoramas', 'sky'), check('Show FPS / diagnostics', 'showFps'),
-        el('h3', {}, 'Feedback'), slider('Screen shake', 'shake', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'), check('Head bob', 'headBob'), check('Hit-stop', 'hitstop'), check('Damage numbers', 'dmgNumbers'), check('Crosshair', 'crosshair'), check('Minimap', 'minimap'),
+        el('h3', {}, 'Feedback'), slider('Screen shake', 'shake', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'), slider('Damage screen effects', 'dmgFx', 0, 1, 0.05, v => v ? Math.round(v * 100) + '%' : 'Off'), check('Damage direction indicators', 'hurtDir'), check('Head bob', 'headBob'), check('Hit-stop', 'hitstop'), check('Damage numbers', 'dmgNumbers'), check('Crosshair', 'crosshair'), check('Minimap', 'minimap'),
         el('h3', {}, 'Audio'), slider('Master volume', 'master', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Effects', 'sfx', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Music', 'music', 0, 1, 0.05, v => Math.round(v * 100) + '%'),
-        el('h3', {}, 'Controls'), slider('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), slider('Keyboard turn speed', 'keyTurn', 1, 5, 0.1, v => v.toFixed(1)));
+        el('h3', {}, 'Controls'), slider('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), slider('Keyboard turn speed', 'keyTurn', 1, 8, 0.1, v => v.toFixed(1)));
       const kb = el('div', { class: 'keys' });
       const names = { forward: 'Move forward', back: 'Move back', left: 'Strafe left', right: 'Strafe right', primary: 'Primary attack', secondary: 'Secondary', q: 'Special 1 (Q)', e: 'Special 2 (E)', r: 'Utility / energy (R)', domain: 'Domain / Ultimate', guard: 'Defense', dash: 'Dash', dodge: 'Dodge', interact: 'Interact', turnL: 'Turn left', turnR: 'Turn right', pause: 'Pause', panel: 'Training panel' };
       for (const [a, label] of ACTIONS) {
@@ -4687,7 +4724,8 @@ const Main = {
   },
   decayFx(dt) {
     const G = Game;
-    G.shake = Math.max(0, G.shake - dt * 3); G.flash = Math.max(0, G.flash - dt * 2); G.hitMark = Math.max(0, G.hitMark - dt);
+    if (G.hurtLog) for (const e of G.hurtLog) e.t -= dt; if (G.hazardWarn) G.hazardWarn.t -= dt; if (G.hitBlock > 0) G.hitBlock -= dt;
+    G.shake = Math.max(0, G.shake - dt * 3); G.flash = Math.max(0, G.flash - dt * 2.6); G.hitMark = Math.max(0, G.hitMark - dt);
     for (let i = G.hurtDirs.length - 1; i >= 0; i--) { G.hurtDirs[i].t -= dt * 1.5; if (G.hurtDirs[i].t <= 0) G.hurtDirs.splice(i, 1); }
     if (G.hurtDirs.length > 6) G.hurtDirs.splice(0, G.hurtDirs.length - 6);
     for (let i = G.floats.length - 1; i >= 0; i--) { const f = G.floats[i]; f.t -= dt; f.z += dt * 0.5; if (f.t <= 0) G.floats.splice(i, 1); }
@@ -4745,10 +4783,14 @@ const Main = {
     if (p.freshClick && p.riftAt > 0) { const w = (p.kit.riftWindow || 0.07) * (p.data.riftBonus || 1); if (G.time < p.riftAt - w) p.riftAt = 0; } // too early: rhythm broken
     if (Input.is('primary')) useAbility(p, 'primary');
     p.freshClick = false;
-    if (Input.hit('secondary') || (Input.is('secondary') && k.secondary && k.secondary.hold)) useAbility(p, 'secondary');
-    if (Input.hit('q')) useAbility(p, 'q');
-    if (Input.hit('e')) useAbility(p, 'e');
-    if (Input.hit('r') && k.r && !k.r.focus) useAbility(p, 'r');
+    // input buffer: a technique pressed during a cast or in the last moments of its cooldown fires as soon as it can (responsiveness)
+    const press = slot => { if (useAbility(p, slot)) { p.ibuf = null; return; } if (k[slot] && (p.casting || (p.cd[slot] || 0) < 0.3)) p.ibuf = { slot, t: 0.3 }; };
+    let pressed = false;
+    if (Input.hit('secondary')) { press('secondary'); pressed = true; } else if (Input.is('secondary') && k.secondary && k.secondary.hold) useAbility(p, 'secondary');
+    if (Input.hit('q')) { press('q'); pressed = true; }
+    if (Input.hit('e')) { press('e'); pressed = true; }
+    if (Input.hit('r') && k.r && !k.r.focus) { press('r'); pressed = true; }
+    if (p.ibuf && !pressed) { p.ibuf.t -= dt; if (p.ibuf.t <= 0) p.ibuf = null; else if (useAbility(p, p.ibuf.slot)) p.ibuf = null; }
   },
   // ------------------------------------------------------------------ per-actor simulation
   updateActor(a, dt) {

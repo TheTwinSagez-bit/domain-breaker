@@ -9,6 +9,7 @@ node tests/campaign.js
 node tests/download.js
 node tests/save.js
 node tests/settings.js
+node tests/combat.js
 node tests/input.js
 node tests/embed.js _site
 echo "ALL TESTS PASSED"

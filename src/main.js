@@ -89,7 +89,8 @@ const Main = {
   },
   decayFx(dt) {
     const G = Game;
-    G.shake = Math.max(0, G.shake - dt * 3); G.flash = Math.max(0, G.flash - dt * 2); G.hitMark = Math.max(0, G.hitMark - dt);
+    if (G.hurtLog) for (const e of G.hurtLog) e.t -= dt; if (G.hazardWarn) G.hazardWarn.t -= dt; if (G.hitBlock > 0) G.hitBlock -= dt;
+    G.shake = Math.max(0, G.shake - dt * 3); G.flash = Math.max(0, G.flash - dt * 2.6); G.hitMark = Math.max(0, G.hitMark - dt);
     for (let i = G.hurtDirs.length - 1; i >= 0; i--) { G.hurtDirs[i].t -= dt * 1.5; if (G.hurtDirs[i].t <= 0) G.hurtDirs.splice(i, 1); }
     if (G.hurtDirs.length > 6) G.hurtDirs.splice(0, G.hurtDirs.length - 6);
     for (let i = G.floats.length - 1; i >= 0; i--) { const f = G.floats[i]; f.t -= dt; f.z += dt * 0.5; if (f.t <= 0) G.floats.splice(i, 1); }
@@ -147,10 +148,14 @@ const Main = {
     if (p.freshClick && p.riftAt > 0) { const w = (p.kit.riftWindow || 0.07) * (p.data.riftBonus || 1); if (G.time < p.riftAt - w) p.riftAt = 0; } // too early: rhythm broken
     if (Input.is('primary')) useAbility(p, 'primary');
     p.freshClick = false;
-    if (Input.hit('secondary') || (Input.is('secondary') && k.secondary && k.secondary.hold)) useAbility(p, 'secondary');
-    if (Input.hit('q')) useAbility(p, 'q');
-    if (Input.hit('e')) useAbility(p, 'e');
-    if (Input.hit('r') && k.r && !k.r.focus) useAbility(p, 'r');
+    // input buffer: a technique pressed during a cast or in the last moments of its cooldown fires as soon as it can (responsiveness)
+    const press = slot => { if (useAbility(p, slot)) { p.ibuf = null; return; } if (k[slot] && (p.casting || (p.cd[slot] || 0) < 0.3)) p.ibuf = { slot, t: 0.3 }; };
+    let pressed = false;
+    if (Input.hit('secondary')) { press('secondary'); pressed = true; } else if (Input.is('secondary') && k.secondary && k.secondary.hold) useAbility(p, 'secondary');
+    if (Input.hit('q')) { press('q'); pressed = true; }
+    if (Input.hit('e')) { press('e'); pressed = true; }
+    if (Input.hit('r') && k.r && !k.r.focus) { press('r'); pressed = true; }
+    if (p.ibuf && !pressed) { p.ibuf.t -= dt; if (p.ibuf.t <= 0) p.ibuf = null; else if (useAbility(p, p.ibuf.slot)) p.ibuf = null; }
   },
   // ------------------------------------------------------------------ per-actor simulation
   updateActor(a, dt) {

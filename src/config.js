@@ -18,8 +18,9 @@ const DEFAULT_KEYS = {
 };
 const DEFAULT_SETTINGS = {
   preset: 'medium', renderW: 426, floorTex: true, particles: 0.7, lighting: true, sky: true, fpsCap: 60,
-  fov: 70, sens: 1.0, keyTurn: 2.6, master: 0.8, sfx: 0.85, music: 0.45, shake: 1.0, showFps: false,
+  fov: 70, sens: 1.0, keyTurn: 3.4, master: 0.8, sfx: 0.85, music: 0.45, shake: 1.0, showFps: false,
   dmgNumbers: true, crosshair: true, minimap: true, difficulty: 'normal', headBob: true, hitstop: true, autoRes: true,
+  dmgFx: 1.0, hurtDir: true, settingsVer: 2, // v1.2: damage screen-effect intensity (0 = off), directional damage indicators
   keys: null,
 };
 const Settings = {
@@ -30,6 +31,9 @@ const Settings = {
     // defensive: any setting whose saved value has the wrong type (old/corrupt saves) falls back to its default
     for (const k in DEFAULT_SETTINGS) { if (k === 'keys') continue; const d = DEFAULT_SETTINGS[k]; if (d !== null && typeof this.s[k] !== typeof d) this.s[k] = d; if (typeof d === 'number' && !isFinite(this.s[k])) this.s[k] = d; }
     this.s.keys = Settings.sanitizeKeys(saved.keys);
+    // v1.1 -> v1.2: keyboard turning was too slow; move players still on the old default to the new one
+    if (!(saved.settingsVer >= 2) && saved.keyTurn === 2.6) this.s.keyTurn = DEFAULT_SETTINGS.keyTurn;
+    this.s.keyTurn = clamp(this.s.keyTurn, 1, 8); this.s.dmgFx = clamp(this.s.dmgFx, 0, 1); this.s.settingsVer = 2;
   },
   // key bindings: keep only valid saved codes per known action; missing/malformed/outdated entries use DEFAULT_KEYS
   sanitizeKeys(keys) {

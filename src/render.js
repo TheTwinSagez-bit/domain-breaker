@@ -33,6 +33,11 @@ function genDomainTex(style, c1, c2) {
 }
 
 const Render = {
+  // average colour of each hazard texture (packed ABGR), used for flat-shaded floors on the Low preset
+  hazardFlatColours() {
+    const out = {}; for (const hz in HAZARD_INFO) { const t = FLOORTEX[HAZARD_INFO[hz].tex]; if (!t) continue; let r = 0, g = 0, b = 0; const d = t.data; for (let i = 0; i < d.length; i++) { r += d[i] & 255; g += (d[i] >> 8) & 255; b += (d[i] >> 16) & 255; } const n = d.length; out[hz] = ((255 << 24) | ((b / n) << 16) | ((g / n) << 8) | (r / n)) >>> 0; }
+    return out;
+  },
   W: 426, H: 240, canvas: null, ctx: null, img: null, buf: null, zbuf: null, S: 1, horizon: 120, cam: null, skyCol: null, stats: { sprites: 0, parts: 0 },
   init(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false }); this.resize(); },
   resize() {
@@ -85,6 +90,9 @@ const Render = {
     const dcx = D ? D.x : 0, dcy = D ? D.y : 0, dR = D ? D.r * (D.active ? D.openT : 1) : 0;
     const [e1r, e1g, e1b] = env ? hexToRgb(env.color) : [0, 0, 0]; const [e2r, e2g, e2b] = env ? hexToRgb(env.color2) : [0, 0, 0];
     const tm = G.time;
+    // hazards: damaging floors pulse so they read clearly at any preset; flat floors use each hazard's average colour
+    const hzPulse = 0.6 + 0.22 * Math.sin(tm * 4), lavaB = 0.85 + 0.15 * Math.sin(tm * 3);
+    const hzFlat = this.hzFlat || (this.hzFlat = Render.hazardFlatColours());
     // domain floor rings: precompute colour by squared distance (avoids sqrt+sin per pixel — big win on slow CPUs)
     let ringR = null, ringG = null, ringB = null; const RQ = 16;
     if (env && envK > 0.5) {
@@ -120,8 +128,8 @@ const Render = {
           } else if (!tex) col = fogPack;
           else {
             let c2;
-            if (flat) c2 = tex.data[2080]; else c2 = tex.data[((((fy - cyi) * 64) | 0) & 63) * 64 + ((((fx - cxi) * 64) | 0) & 63)];
-            let bb = b; if (hz === HZ.LAVA) bb = Math.max(b, 0.85); else if (hz && hz !== HZ.WATER) bb = Math.max(b, 0.5);
+            if (flat) c2 = hz ? hzFlat[hz] : tex.data[2080]; else c2 = tex.data[((((fy - cyi) * 64) | 0) & 63) * 64 + ((((fx - cxi) * 64) | 0) & 63)];
+            let bb = b; if (hz === HZ.LAVA) bb = Math.max(b, lavaB); else if (hz && hz !== HZ.WATER) bb = Math.max(b, hzPulse);
             const ibb = 1 - bb;
             col = ((255 << 24) | ((((c2 >> 16) & 255) * bb + fb * ibb) << 16) | ((((c2 >> 8) & 255) * bb + fg * ibb) << 8) | ((c2 & 255) * bb + fr * ibb)) >>> 0;
           }

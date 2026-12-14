@@ -40,7 +40,7 @@ function resetWorld(map) {
   const G = Game;
   G.map = map; G.actors = []; G.projs = []; PARTPOOL.push(...G.parts); G.parts = []; G.zones = []; G.timers = []; G.floats = []; G.lights = []; G.domains = [];
   G.time = 0; G.score = 0; G.kills = 0; G.shake = 0; G.flash = 0; G.hitstop = 0; G.over = false; G.paused = false; G.keys = {}; G.flow = null; G.flowT = 0; G.msgs = []; G.banner = null; G.bossBar = null; G.slowmo = 1;
-  G.hurtDirs = []; G.hitMark = 0; G.clash = null; G.domainCasting = null;
+  G.hurtDirs = []; G.shellHint = false; G.hurtLog = []; G.hazardWarn = null; G.hitBlock = 0; G.hitMark = 0; G.clash = null; G.domainCasting = null;
   G.grid = new Array(map.w * map.h); for (let i = 0; i < G.grid.length; i++) G.grid[i] = [];
   G.run = { kills: 0, dmgDealt: 0, dmgTaken: 0, domains: 0, clashesWon: 0, rifts: 0, secrets: 0, relics: 0, time: 0, maxCombo: 0, xp: 0 };
 }
@@ -178,7 +178,7 @@ function tickStatuses(a, dt) {
     if (S.dot && s.v) {
       const dmg = s.v * dt * (S.stack ? s.stacks : 1);
       s.acc = (s.acc || 0) + dmg;
-      if (s.acc >= 2) { hit(s.src && !s.src.dead ? s.src : null, a, s.acc, { type: S.type || 'true', dot: true, noKb: true, noFlash: true, col: S.col, noCrit: true }); s.acc = 0; }
+      if (s.acc >= 2) { hit(s.src && !s.src.dead ? s.src : null, a, s.acc, { type: S.type || 'true', dot: true, noKb: true, noFlash: true, col: S.col, noCrit: true, status: S.name || (k[0].toUpperCase() + k.slice(1)) }); s.acc = 0; }
     }
     if (k === 'framed' && (Math.abs(a.moveX) + Math.abs(a.moveY) > 0.1) && a.team === 1) { }
     s.t -= dt; if (s.t <= 0) delete a.st[k];
@@ -266,8 +266,14 @@ function hit(src, t, dmg, o = {}) {
   // stats
   if (isPlayerS) { G.run.dmgDealt += dmg; if (G.player && t.kind !== 'prop') { G.player.adren = Math.min(100, (G.player.adren || 0) + dmg * 0.18); } if (!o.dot) G.hitMark = crit ? 0.25 : 0.15; }
   if (isPlayerT) {
-    G.run.dmgTaken += dmg; G.flash = Math.min(0.45, 0.1 + dmg / 60); G.flashCol = '#c00'; addShake(Math.min(1, dmg / 30));
-    if (src) G.hurtDirs.push({ a: angTo(t.x, t.y, src.x, src.y), t: 1 });
+    G.run.dmgTaken += dmg;
+    // screen effects: brief, scaled by the "Damage screen effects" setting; damage-over-time ticks only tint the edges faintly
+    const fx = Settings.s.dmgFx; const dotK = o.dot ? 0.3 : 1;
+    if (fx > 0) { G.flash = Math.max(G.flash, Math.min(0.4, 0.08 + dmg / 70) * fx * dotK); G.flashCol = o.dot && o.col ? o.col : '#c00'; }
+    if (!o.dot) addShake(Math.min(1, dmg / 30) * (0.35 + 0.65 * fx));
+    // direction: from the attacker for direct hits (DoT ticks have no meaningful direction)
+    if (src && !o.dot) { const sx = o.x !== undefined ? o.x : src.x, sy = o.y !== undefined ? o.y : src.y; G.hurtDirs.push({ a: angTo(t.x, t.y, sx, sy), t: 1, big: dmg >= 15 }); }
+    noteHurt(src, dmg, o);
     t.adren = Math.min(100, (t.adren || 0) + dmg * 0.25);
     Audio.play('hurt', 1, 0.6); Progress.noDamage = false;
   }
@@ -368,6 +374,17 @@ function fxLine(x0, y0, x1, y1, col, z = 0.5, n) {
 }
 function floatText(x, y, text, col, t = 0.8, big) { if (!Settings.s.dmgNumbers && /^[+\d]/.test(text)) return; Game.floats.push({ x: x + rand(-0.15, 0.15), y: y + rand(-0.15, 0.15), z: 0.9, text: String(text), col, t, max: t, big }); }
 function addLight(x, y, r, col, t) { if (!Settings.s.lighting) return; Game.lights.push({ x, y, r, col: hexToRgb(col), t, max: t }); if (Game.lights.length > 12) Game.lights.shift(); }
+// damage-source readout for the HUD ("what is hurting me?"): merges repeated ticks from the same source
+function noteHurt(src, dmg, o) {
+  const G = Game; const s = src && (src.owner && !src.owner.dead ? src.owner : src);
+  let label, col = o.col || '#f66';
+  if (o.hazard) label = o.hazard;
+  else if (o.status) label = o.status + (s && s.name ? ' (' + s.name + ')' : '');
+  else if (s) label = s.name || (s.kit && s.kit.name) || 'Enemy';
+  else label = 'Damage over time';
+  const L = G.hurtLog || (G.hurtLog = []); const e = L.find(x => x.label === label);
+  if (e) { e.dmg += dmg; e.t = 2.5; } else { L.unshift({ label, dmg, t: 2.5, col }); if (L.length > 3) L.length = 3; }
+}
 function addShake(v) { Game.shake = Math.max(Game.shake, v * Settings.s.shake); }
 function after(t, fn) { Game.timers.push({ t, fn }); }
 
@@ -475,7 +492,8 @@ function physicsActor(a, dt) {
     const H = HAZARD_INFO[hz];
     if (H.dps && !a.immune[H.status[0]] && !(a.immune.lava && hz === HZ.LAVA)) {
       a.hzAcc = (a.hzAcc || 0) + H.dps * dt;
-      if (a.hzAcc >= 4) { hit(null, a, a.hzAcc, { type: 'true', noKb: true, noCrit: true, dot: true, col: H.glow }); a.hzAcc = 0; addStatus(a, H.status[0], H.status[1], H.status[2]); }
+      if (a === Game.player) Game.hazardWarn = { name: H.name, col: H.glow, t: 0.25 };
+      if (a.hzAcc >= 4) { hit(null, a, a.hzAcc, { type: 'true', noKb: true, noCrit: true, dot: true, col: H.glow, hazard: H.name }); a.hzAcc = 0; addStatus(a, H.status[0], H.status[1], H.status[2]); }
     } else if (!H.dps) addStatus(a, H.status[0], H.status[1], H.status[2]);
   }
 }
