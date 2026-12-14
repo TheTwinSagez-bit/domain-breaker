@@ -1,7 +1,7 @@
 # CLAUDE.md — contributor / agent guide
 
 ## What this is
-Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30 data-driven sorcerers, a domain-clash system and five modes. Status: **v1.2.0** on the dev branch (v1.1.0 is live; snapshot in `releases/`) — deployed to GitHub Pages from `main` by `.github/workflows/deploy.yml` (https://thetwinsagez-bit.github.io/domain-breaker/); all automated tests pass.
+Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30 data-driven sorcerers, a domain-clash system and five modes. Status: **v1.2.0** live (merged in PR #1, commit `0cbde4a`; v1.1.0 rollback snapshot in `releases/`) — deployed to GitHub Pages from `main` by `.github/workflows/deploy.yml` (https://thetwinsagez-bit.github.io/domain-breaker/); all automated tests pass.
 
 ## Ground rules
 - Plain classic scripts sharing one global scope — **no ES modules, no bundler, no runtime dependencies** (must run from `file://`).
@@ -46,7 +46,7 @@ Stepped simulations: headless focus/pointer-lock events can set `Game.paused`; l
 
 ## Continuation notes (for the next session)
 Everything in the original directive is implemented and tested except what ROADMAP.md marks 🟡/⬜. Highest-value next steps:
-0. v1.2.0 awaits the owner's approval to merge into `main` (a PR exists); do not merge or deploy without it.
+0. Human verification of v1.2.0 (TESTING.md manual checklist): real touch devices, live Google Sites page, Chapter 2 by hand. Never merge to `main` without the owner's approval.
 1. Human playtest notes → balance (per-fighter damage numbers live in `characters.js`; enemy stats in `enemies.js`; global sorc-vs-sorc scale in `hit()` in `world.js`).
 2. Real-hardware performance pass on a Chromebook (Low preset). Hot path: `Render.frame` floor casting.
 3. Replace provisional fighter names before any public release (data-only change).
