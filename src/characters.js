@@ -35,6 +35,11 @@ function placeWallProps(a, kind, n, life, distAhead = 2) {
   }
   return out;
 }
+// Mimicry: copy another kit's secondary, seeding any per-fighter state that technique relies on
+function copyTech(a, kit) {
+  if (a.data.copied === kit.secondary) return; a.data.copied = kit.secondary;
+  if (kit.init) { const tmp = { data: {} }; kit.init(tmp); for (const k in tmp.data) if (!(k in a.data)) a.data[k] = tmp.data[k]; }
+}
 function self(a, dmg) { if (a.hp > dmg + 1) { a.hp -= dmg; floatText(a.x, a.y, '-' + dmg, '#c88', 0.5); } }
 function stockSlot(a, key) { return a.data[key]; }
 
@@ -160,8 +165,8 @@ const CHARACTERS = [
     g: guard({ red: 0.65 }),
     passive: { name: 'Boundless Reserve', desc: 'While above 50% energy, regenerate 2 HP/s. Copies the secondary technique of sorcerers who hit you or whom you hit.',
       mods(a, m) { if (a.en > a.maxEn * 0.5) m.regen += 2; },
-      onHurt(a, src, dmg) { if (src && src.kind === 'sorc' && src.kit && src.kit.secondary && src.kit.id !== 'yuto') a.data.copied = src.kit.secondary; return dmg; },
-      onHit(a, t) { if (t.kind === 'sorc' && t.kit && t.kit.secondary && t.kit.id !== 'yuto') a.data.copied = t.kit.secondary; } },
+      onHurt(a, src, dmg) { if (src && src.kind === 'sorc' && src.kit && src.kit.secondary && src.kit.id !== 'yuto') copyTech(a, src.kit); return dmg; },
+      onHit(a, t) { if (t.kind === 'sorc' && t.kit && t.kit.secondary && t.kit.id !== 'yuto') copyTech(a, t.kit); } },
     domain: { name: 'Eternal Devotion', type: 'domain', cost: 160, dur: 8, cd: 60, r: 7, strength: 90, color: '#d8d8ff', color2: '#101018', sky: 'void', wall: 'swords',
       desc: 'A field of countless katanas, each carrying a copied technique, with Rika fully manifest.',
       mech: 'Katanas strike every enemy inside every 0.6s (12 dmg + bleed). Yuto\'s cooldowns are 75% shorter and techniques cost half. Rika manifests for the duration.',

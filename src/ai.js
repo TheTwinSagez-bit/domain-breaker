@@ -55,7 +55,7 @@ const AI = {
     if (atk.windup > 0.3 && chance(0.5)) Audio.play(a.def.growl || 'growl', a.pitch, 0.5, a.x, a.y);
   },
   release(a) {
-    const atk = a.ai.atk, t = a.ai.atkTarget; a.ai.atk = null; a.cd.atk = atk.cd * rand(0.85, 1.2);
+    const atk = a.ai.atk, t = a.ai.atkTarget; if (!atk) return; a.ai.atk = null; a.cd.atk = atk.cd * rand(0.85, 1.2);
     if (!t || t.dead) return;
     if (atk.proj) {
       const skill = Game.diff.aiSkill; const d = dist(a.x, a.y, t.x, t.y); const tl = d / atk.proj.speed * skill;
@@ -212,7 +212,8 @@ const AI = {
       }
     }
     // primary attack
-    if (!(a.cd.primary > 0)) { if ((ranged && los && d < 13) || (!ranged && d < 1.7)) { useAbility(a, 'primary'); } }
+    if (ai.rest > 0) ai.rest -= dt;
+    else if (!(a.cd.primary > 0)) { if ((ranged && los && d < 13) || (!ranged && d < 1.7)) { if (useAbility(a, 'primary')) { ai.chain = (ai.chain || 0) + 1; if (ai.chain >= 2 + Math.round(skill * 3)) { ai.chain = 0; ai.rest = rand(0.5, 1.1) * (1.4 - skill * 0.6); } } } }
     // movement
     if (d > pref + 1.2 || !los) { AI.steer(a, t.x, t.y, t); if (d > 6 && a.dashCharges > 0 && chance(dt * skill * 1.5) && los) { a.dashCharges--; a.dashT = 0.18; a.dashSpd = 14; Audio.play('dash', 1, 0.4, a.x, a.y); } }
     else if (d < pref - 0.8) AI.away(a, t);

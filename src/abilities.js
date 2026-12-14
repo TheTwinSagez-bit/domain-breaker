@@ -23,7 +23,7 @@ const AB = {
     return { x, y, t: null };
   },
   rift(a) {
-    if (a === Game.player) { const w = (a.kit.riftWindow || 0.07) * (a.data.riftBonus || 1); return a.riftAt > 0 && Math.abs(Game.time - a.riftAt) <= w; }
+    if (a === Game.player) { const w = (a.kit.riftWindow || 0.07) * (a.data.riftBonus || 1); return !!a.freshClick && a.riftAt > 0 && Math.abs(Game.time - a.riftAt) <= w; }
     return chance(a.kit && a.kit.aiRift || 0.04);
   },
   melee(a, o) {

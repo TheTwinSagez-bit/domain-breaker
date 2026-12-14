@@ -197,6 +197,8 @@ function hit(src, t, dmg, o = {}) {
     return dmg;
   }
   const isPlayerT = t === G.player, isPlayerS = src && (src === G.player || src.owner === G.player);
+  // sorcerer-vs-sorcerer durability: duels and rogue fights last long enough for guards, parries and domains to matter
+  { const sa = src && (src.owner || src); if (sa && sa.kind === 'sorc' && t.kind === 'sorc' && sa.kit && t.kit && !sa.boss && !t.boss && sa.kit.stats && t.kit.stats) dmg *= 0.55; }
   // domain sure-hit handling
   if (o.sureHit) {
     if (t.veil > 0) { dmg *= 0.08; o.status = null; if (chance(0.2)) floatText(t.x, t.y, 'VEIL', '#9cf', 0.5); }

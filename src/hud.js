@@ -91,7 +91,7 @@ const HUD = {
     if (G.keys.red) { c.fillStyle = '#e22'; c.fillRect(350, py + 20, 14, 14); this.text('KEY', 357, py + 46, '#e22', 10, 'center'); }
     // ---- bottom-center: ability bar ----
     const slots = [['primary', 'LMB'], ['secondary', 'RMB'], ['q'], ['e'], ['r'], ['g', 'guard'], ['f', 'domain']];
-    const sw = 58, gap = 6; let bx = W / 2 - (slots.length * (sw + gap)) / 2 + 60; const byy = H - 70;
+    const sw = 50, gap = 6; let bx = W - 14 - slots.length * (sw + gap); const byy = H - 62;
     for (const [slot, act] of slots) {
       const ab = p.k[slot]; if (!ab) continue;
       const keyAct = act === 'LMB' ? 'primary' : act === 'RMB' ? 'secondary' : act === 'guard' ? 'guard' : act === 'domain' ? 'domain' : slot;
@@ -105,7 +105,7 @@ const HUD = {
         if (ready) { c.strokeStyle = Math.floor(G.time * 4) % 2 ? col : '#fff'; c.lineWidth = 3; c.strokeRect(bx - 3, byy - 3, sw + 6, sw + 6); }
       }
       const words = ab.name.split(/[\s:'-]+/).filter(Boolean); const abbr = words.length > 1 ? words[0][0] + words[1][0] : ab.name.slice(0, 2);
-      this.text(abbr.toUpperCase(), bx + sw / 2, byy + 36, ready ? '#fff' : '#777', 20, 'center');
+      this.text(abbr.toUpperCase(), bx + sw / 2, byy + 32, ready ? '#fff' : '#777', 18, 'center');
       if (cd > 0 && maxcd > 0) { c.fillStyle = 'rgba(0,0,0,0.6)'; c.beginPath(); c.moveTo(bx + sw / 2, byy + sw / 2); c.arc(bx + sw / 2, byy + sw / 2, sw * 0.7, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(cd / maxcd, 0, 1)); c.fill(); if (cd > 0.5) this.text(Math.ceil(cd) + '', bx + sw / 2, byy + 38, '#fff', 18, 'center'); }
       this.text(keyName(Settings.s.keys[keyAct][0]), bx + 3, byy + 12, '#ffd84a', 11);
       if (ab.cost && p.maxEn > 0) this.text(Math.round(ab.cost * p.mods.costMul) + '', bx + sw - 3, byy + sw - 4, '#7cf', 10, 'right');

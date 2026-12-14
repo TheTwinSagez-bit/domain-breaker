@@ -1,0 +1,49 @@
+# CLAUDE.md — contributor / agent guide
+
+## What this is
+Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30 data-driven sorcerers, a domain-clash system and five modes. Status: **v1.0.0 released on branch `claude/stoic-pascal-zxjfw1`**; all automated tests pass.
+
+## Ground rules
+- Plain classic scripts sharing one global scope — **no ES modules, no bundler, no runtime dependencies** (must run from `file://`).
+- Never write a literal closing script tag inside `src/*.js` (the build refuses it; split the string as in `UI.buildOffline`).
+- No external assets. All art/audio is procedural (`textures.js`, `sprites.js`, `audio.js`).
+- Do not mark features complete in ROADMAP.md unless a test or a human verified them.
+- After changing `src/`, run `node tools/build.js` — `index.html` and `dist/DomainBreaker.html` are committed build outputs and must stay in sync.
+- After changing fighter data run `node tools/gen-characters-md.js` to refresh CHARACTERS.md.
+
+## Layout (load order = build order, see `tools/build.js`)
+| File | Role |
+|---|---|
+| `util.js` | math, RNG, colours, `el()` DOM helper, `Store`, `downloadBlob`, `VERSION` |
+| `config.js` | presets, default settings/keys, `Settings`, `DIFFICULTY`, `Input` (keys, mouse, pointer lock, rebinding) |
+| `audio.js` | Web Audio SFX presets (`Audio.play`) + generative `Music` |
+| `textures.js` / `sprites.js` | procedural wall/floor textures, skies, creature/prop/character sprites, portraits, palette swaps |
+| `maps.js` | themes, hazards, seeded level generator `genLevel`, `genArena`, `mapReach` |
+| `world.js` | `Game` state, actor factories, statuses, damage pipeline `hit()`, kill/explode, particles, projectiles, physics, doors, interact |
+| `abilities.js` | `AB` technique primitives, `useAbility`, `bindKit` |
+| `characters.js` | the 30 fighters (`CHARACTERS`, `CHAR`) |
+| `enemies.js` | curses, summons, bosses (`ENEMIES`, `BOSS_LIST`, `BossLib`) |
+| `domains.js` | domain engine (`Domains`, `Dhit`, `Dstat`) |
+| `ai.js` | flow field + curse / boss / sorcerer AI |
+| `render.js` | raycaster `Render.frame`, domain textures, first-person hands `drawHands` |
+| `hud.js` | HUD overlay (960×540 canvas) |
+| `progression.js` | achievements, `Progress` (save, XP, unlocks, scores, export/import) |
+| `modes.js` | `CAMPAIGN`, `UPGRADES`, `Modes.start/end`, Campaign/Survival/BossRush/Training/Duel modes, spawn helpers |
+| `ui.js` | all DOM menus (`UI`), training panel, download |
+| `main.js` | boot, game loop, player controller, per-actor update, zones/particles |
+
+## Adding a fighter
+Append an object to `CHARACTERS` in `characters.js` (copy an existing one): `id, name, title, role, diff, desc, lore, stats, vis, strengths, weaknesses, unlock, primary, secondary, q, e, r, g, passive, domain` (+ optional `init(a)` for per-fighter `a.data` state). Use `AB.*` primitives. Then build, run `node tests/smoke.js` (it automatically covers every entry in `CHARACTERS`), and regenerate CHARACTERS.md.
+
+## Testing
+`bash tests/run-all.sh` (build + smoke + campaign + download + save). See TESTING.md. `tests/sim.js` runs deterministic stepped simulations for balance work, e.g.
+`node tests/sim.js "Modes.start(DuelMode('jojo','master'),'kusuna',{diff:'normal'})" 3000 "AUTO()" "Game.player.hp+' '+Game.mode.opp.hp" 300`.
+Headless frame rate is meaningless in the container (software compositing); measure JS cost by timing `Render.frame`/`Main.update` directly.
+
+## Continuation notes (for the next session)
+Everything in the original directive is implemented and tested except what ROADMAP.md marks 🟡/⬜. Highest-value next steps:
+1. Human playtest notes → balance (per-fighter damage numbers live in `characters.js`; enemy stats in `enemies.js`; global sorc-vs-sorc scale in `hit()` in `world.js`).
+2. Real-hardware performance pass on a Chromebook (Low preset). Hot path: `Render.frame` floor casting.
+3. Replace provisional fighter names before any public release (data-only change).
+4. Optional: gamepad/touch support (Input layer in `config.js`).
+Commit on `claude/stoic-pascal-zxjfw1`; do not open a PR unless asked.

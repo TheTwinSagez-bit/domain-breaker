@@ -4,7 +4,6 @@ const SLOT_LABEL = { primary: 'Primary', secondary: 'Secondary', q: 'Special 1',
 const UI = {
   root: null, screen: null, stack: [], demoT: 0, toastEl: null, sel: null, pending: null,
   init() {
-    document.body.innerHTML = '';
     const stage = el('div', { id: 'stage' }, el('canvas', { id: 'view' }), el('canvas', { id: 'hud' }));
     this.root = el('div', { id: 'ui' }); this.toastEl = el('div', { id: 'toasts' });
     document.body.append(stage, this.root, this.toastEl);

@@ -1401,6 +1401,8 @@ function hit(src, t, dmg, o = {}) {
     return dmg;
   }
   const isPlayerT = t === G.player, isPlayerS = src && (src === G.player || src.owner === G.player);
+  // sorcerer-vs-sorcerer durability: duels and rogue fights last long enough for guards, parries and domains to matter
+  { const sa = src && (src.owner || src); if (sa && sa.kind === 'sorc' && t.kind === 'sorc' && sa.kit && t.kit && !sa.boss && !t.boss && sa.kit.stats && t.kit.stats) dmg *= 0.55; }
   // domain sure-hit handling
   if (o.sureHit) {
     if (t.veil > 0) { dmg *= 0.08; o.status = null; if (chance(0.2)) floatText(t.x, t.y, 'VEIL', '#9cf', 0.5); }
@@ -1757,7 +1759,7 @@ const AB = {
     return { x, y, t: null };
   },
   rift(a) {
-    if (a === Game.player) { const w = (a.kit.riftWindow || 0.07) * (a.data.riftBonus || 1); return a.riftAt > 0 && Math.abs(Game.time - a.riftAt) <= w; }
+    if (a === Game.player) { const w = (a.kit.riftWindow || 0.07) * (a.data.riftBonus || 1); return !!a.freshClick && a.riftAt > 0 && Math.abs(Game.time - a.riftAt) <= w; }
     return chance(a.kit && a.kit.aiRift || 0.04);
   },
   melee(a, o) {
@@ -1964,6 +1966,11 @@ function placeWallProps(a, kind, n, life, distAhead = 2) {
   }
   return out;
 }
+// Mimicry: copy another kit's secondary, seeding any per-fighter state that technique relies on
+function copyTech(a, kit) {
+  if (a.data.copied === kit.secondary) return; a.data.copied = kit.secondary;
+  if (kit.init) { const tmp = { data: {} }; kit.init(tmp); for (const k in tmp.data) if (!(k in a.data)) a.data[k] = tmp.data[k]; }
+}
 function self(a, dmg) { if (a.hp > dmg + 1) { a.hp -= dmg; floatText(a.x, a.y, '-' + dmg, '#c88', 0.5); } }
 function stockSlot(a, key) { return a.data[key]; }
 
@@ -2089,8 +2096,8 @@ const CHARACTERS = [
     g: guard({ red: 0.65 }),
     passive: { name: 'Boundless Reserve', desc: 'While above 50% energy, regenerate 2 HP/s. Copies the secondary technique of sorcerers who hit you or whom you hit.',
       mods(a, m) { if (a.en > a.maxEn * 0.5) m.regen += 2; },
-      onHurt(a, src, dmg) { if (src && src.kind === 'sorc' && src.kit && src.kit.secondary && src.kit.id !== 'yuto') a.data.copied = src.kit.secondary; return dmg; },
-      onHit(a, t) { if (t.kind === 'sorc' && t.kit && t.kit.secondary && t.kit.id !== 'yuto') a.data.copied = t.kit.secondary; } },
+      onHurt(a, src, dmg) { if (src && src.kind === 'sorc' && src.kit && src.kit.secondary && src.kit.id !== 'yuto') copyTech(a, src.kit); return dmg; },
+      onHit(a, t) { if (t.kind === 'sorc' && t.kit && t.kit.secondary && t.kit.id !== 'yuto') copyTech(a, t.kit); } },
     domain: { name: 'Eternal Devotion', type: 'domain', cost: 160, dur: 8, cd: 60, r: 7, strength: 90, color: '#d8d8ff', color2: '#101018', sky: 'void', wall: 'swords',
       desc: 'A field of countless katanas, each carrying a copied technique, with Rika fully manifest.',
       mech: 'Katanas strike every enemy inside every 0.6s (12 dmg + bleed). Yuto\'s cooldowns are 75% shorter and techniques cost half. Rika manifests for the duration.',
@@ -3099,7 +3106,7 @@ const AI = {
     if (atk.windup > 0.3 && chance(0.5)) Audio.play(a.def.growl || 'growl', a.pitch, 0.5, a.x, a.y);
   },
   release(a) {
-    const atk = a.ai.atk, t = a.ai.atkTarget; a.ai.atk = null; a.cd.atk = atk.cd * rand(0.85, 1.2);
+    const atk = a.ai.atk, t = a.ai.atkTarget; if (!atk) return; a.ai.atk = null; a.cd.atk = atk.cd * rand(0.85, 1.2);
     if (!t || t.dead) return;
     if (atk.proj) {
       const skill = Game.diff.aiSkill; const d = dist(a.x, a.y, t.x, t.y); const tl = d / atk.proj.speed * skill;
@@ -3256,7 +3263,8 @@ const AI = {
       }
     }
     // primary attack
-    if (!(a.cd.primary > 0)) { if ((ranged && los && d < 13) || (!ranged && d < 1.7)) { useAbility(a, 'primary'); } }
+    if (ai.rest > 0) ai.rest -= dt;
+    else if (!(a.cd.primary > 0)) { if ((ranged && los && d < 13) || (!ranged && d < 1.7)) { if (useAbility(a, 'primary')) { ai.chain = (ai.chain || 0) + 1; if (ai.chain >= 2 + Math.round(skill * 3)) { ai.chain = 0; ai.rest = rand(0.5, 1.1) * (1.4 - skill * 0.6); } } } }
     // movement
     if (d > pref + 1.2 || !los) { AI.steer(a, t.x, t.y, t); if (d > 6 && a.dashCharges > 0 && chance(dt * skill * 1.5) && los) { a.dashCharges--; a.dashT = 0.18; a.dashSpd = 14; Audio.play('dash', 1, 0.4, a.x, a.y); } }
     else if (d < pref - 0.8) AI.away(a, t);
@@ -3706,7 +3714,7 @@ const HUD = {
     if (G.keys.red) { c.fillStyle = '#e22'; c.fillRect(350, py + 20, 14, 14); this.text('KEY', 357, py + 46, '#e22', 10, 'center'); }
     // ---- bottom-center: ability bar ----
     const slots = [['primary', 'LMB'], ['secondary', 'RMB'], ['q'], ['e'], ['r'], ['g', 'guard'], ['f', 'domain']];
-    const sw = 58, gap = 6; let bx = W / 2 - (slots.length * (sw + gap)) / 2 + 60; const byy = H - 70;
+    const sw = 50, gap = 6; let bx = W - 14 - slots.length * (sw + gap); const byy = H - 62;
     for (const [slot, act] of slots) {
       const ab = p.k[slot]; if (!ab) continue;
       const keyAct = act === 'LMB' ? 'primary' : act === 'RMB' ? 'secondary' : act === 'guard' ? 'guard' : act === 'domain' ? 'domain' : slot;
@@ -3720,7 +3728,7 @@ const HUD = {
         if (ready) { c.strokeStyle = Math.floor(G.time * 4) % 2 ? col : '#fff'; c.lineWidth = 3; c.strokeRect(bx - 3, byy - 3, sw + 6, sw + 6); }
       }
       const words = ab.name.split(/[\s:'-]+/).filter(Boolean); const abbr = words.length > 1 ? words[0][0] + words[1][0] : ab.name.slice(0, 2);
-      this.text(abbr.toUpperCase(), bx + sw / 2, byy + 36, ready ? '#fff' : '#777', 20, 'center');
+      this.text(abbr.toUpperCase(), bx + sw / 2, byy + 32, ready ? '#fff' : '#777', 18, 'center');
       if (cd > 0 && maxcd > 0) { c.fillStyle = 'rgba(0,0,0,0.6)'; c.beginPath(); c.moveTo(bx + sw / 2, byy + sw / 2); c.arc(bx + sw / 2, byy + sw / 2, sw * 0.7, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(cd / maxcd, 0, 1)); c.fill(); if (cd > 0.5) this.text(Math.ceil(cd) + '', bx + sw / 2, byy + 38, '#fff', 18, 'center'); }
       this.text(keyName(Settings.s.keys[keyAct][0]), bx + 3, byy + 12, '#ffd84a', 11);
       if (ab.cost && p.maxEn > 0) this.text(Math.round(ab.cost * p.mods.costMul) + '', bx + sw - 3, byy + sw - 4, '#7cf', 10, 'right');
@@ -3773,7 +3781,7 @@ const ACHIEVEMENTS = [
   ['combo20', 'Twenty Blows', 'Reach a 20-hit combo.'],
   ['secret', 'Secret Hunter', 'Discover a secret room.'],
   ['allsecrets', 'Cartographer', 'Find every secret in a campaign level.'],
-  ['untouched', 'Untouchable', 'Clear a campaign level without taking damage.'],
+  ['untouched', 'Untouchable', 'Clear a campaign chapter without taking damage (at least 8 kills).'],
   ['jackpot', 'Immortal Jackpot', 'Hit the jackpot as Hikaro.'],
   ['ch1', 'Last Train', 'Clear Chapter 1.'],
   ['ch5', 'Ward Closed', 'Clear Chapter 5.'],
@@ -3962,7 +3970,12 @@ function CampaignMode(chapter) {
   const L = CAMPAIGN[chapter - 1];
   return {
     id: 'campaign', chapter, L,
-    makeMap() { return genLevel({ seed: L.seed, theme: L.theme, rooms: L.rooms, pool: L.pool, density: L.density, lock: L.lock, secrets: L.secrets, bossRoom: !!L.boss, boss: L.boss, elites: L.elites, name: L.name, w: 46, h: 46 }); },
+    makeMap() {
+      const gen = seed => genLevel({ seed, theme: L.theme, rooms: L.rooms, pool: L.pool, density: L.density, lock: L.lock, secrets: L.secrets, bossRoom: !!L.boss, boss: L.boss, elites: L.elites, name: L.name, w: 46, h: 46 });
+      let m = gen(L.seed); // deterministic retry until a locked chapter really has a valid key/lock layout
+      for (let k = 1; L.lock && m.lockAt <= 0 && k < 40; k++) m = gen(L.seed + k * 7919);
+      return m;
+    },
     music() { return THEMES[L.theme].music; },
     setup() {
       spawnEnts(Game.map); const m = Game.map;
@@ -3981,12 +3994,12 @@ function CampaignMode(chapter) {
     info() { return 'CH ' + L.n + '  ' + Game.run.secrets + '/' + Game.map.secretsTotal + ' secrets'; },
     tryExit() {
       if (!this.gateOpen()) { Game.msg('The seal holds while its guardian lives', '#f66'); return; }
-      const G = Game; Audio.play('secret'); const d = Progress.d.campaign; const diff = Settings.s.difficulty;
+      const G = Game; Audio.play('secret'); const d = Progress.d.campaign; G.score += Math.round((500 + L.n * 250) * G.diff.score); const diff = Settings.s.difficulty;
       d.cleared = Math.max(d.cleared, L.n); d.diffCleared[diff] = Math.max(d.diffCleared[diff] || 0, L.n);
       const best = d.best[L.n] || {}; if (!best.score || G.score > best.score) d.best[L.n] = { score: G.score, time: G.run.time, char: G.player.kit.id, diff };
       if (L.n === 1) Progress.unlockAch('ch1'); if (L.n === 5) Progress.unlockAch('ch5');
       if (L.n === 10) { Progress.unlockAch('campaign'); if (diff === 'hard' || diff === 'nightmare') Progress.unlockAch('hardclear'); if (diff === 'nightmare') Progress.unlockAch('nightmare'); }
-      if (Progress.noDamage) Progress.unlockAch('untouched');
+      if (Progress.noDamage && G.run.kills >= 8) Progress.unlockAch('untouched');
       if (G.map.secretsTotal && G.run.secrets >= G.map.secretsTotal) Progress.unlockAch('allsecrets');
       Modes.end({ win: true, title: 'CHAPTER ' + L.n + ' CLEARED', sub: L.name, bonusXp: 150 + L.n * 60, next: L.n < 10 ? () => UI.chapterIntro(L.n + 1) : null, final: L.n === 10 });
     },
@@ -4092,7 +4105,7 @@ function DuelMode(oppId, aiDiff, theme) {
     spawnOpp() {
       const G = Game, m = G.map; if (this.opp) { G.actors = G.actors.filter(a => a !== this.opp && a.owner !== this.opp); }
       const o = spawnRogue(this.oppId, m.w / 2 + 0.5, 4.5, { hpMul: this.aiDiff === 'master' ? 1.3 : 1, alert: true, skill: DUEL_SKILL[this.aiDiff], name: CHAR[this.oppId].name });
-      o.a = Math.PI / 2; o.score = 0; this.opp = o; G.bossBar = o; o.def = { title: 'Sorcerer Duel — ' + this.aiDiff.toUpperCase() };
+      o.a = Math.PI / 2; o.score = 0; o.cd.f = 7; Game.player.cd.f = Math.max(Game.player.cd.f || 0, 7); this.opp = o; G.bossBar = o; o.def = { title: 'Sorcerer Duel — ' + this.aiDiff.toUpperCase() };
       G.banner = { text: 'ROUND ' + this.round, sub: Game.player.kit.name + '  vs  ' + CHAR[this.oppId].name, col: '#ff6a5a', t: 2.2 };
     },
     info() { return 'ROUND ' + this.round + '  ' + this.wins[0] + '-' + this.wins[1]; },
@@ -4123,7 +4136,6 @@ const SLOT_LABEL = { primary: 'Primary', secondary: 'Secondary', q: 'Special 1',
 const UI = {
   root: null, screen: null, stack: [], demoT: 0, toastEl: null, sel: null, pending: null,
   init() {
-    document.body.innerHTML = '';
     const stage = el('div', { id: 'stage' }, el('canvas', { id: 'view' }), el('canvas', { id: 'hud' }));
     this.root = el('div', { id: 'ui' }); this.toastEl = el('div', { id: 'toasts' });
     document.body.append(stage, this.root, this.toastEl);
@@ -4590,7 +4602,10 @@ const Main = {
     if (Input.hit('interact')) interact(p);
     if (p.guard.on || p.focus) return;
     // techniques
+    p.freshClick = Input.hit('primary');
+    if (p.freshClick && p.riftAt > 0) { const w = (p.kit.riftWindow || 0.07) * (p.data.riftBonus || 1); if (G.time < p.riftAt - w) p.riftAt = 0; } // too early: rhythm broken
     if (Input.is('primary')) useAbility(p, 'primary');
+    p.freshClick = false;
     if (Input.hit('secondary') || (Input.is('secondary') && k.secondary && k.secondary.hold)) useAbility(p, 'secondary');
     if (Input.hit('q')) useAbility(p, 'q');
     if (Input.hit('e')) useAbility(p, 'e');

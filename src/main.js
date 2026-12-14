@@ -124,7 +124,10 @@ const Main = {
     if (Input.hit('interact')) interact(p);
     if (p.guard.on || p.focus) return;
     // techniques
+    p.freshClick = Input.hit('primary');
+    if (p.freshClick && p.riftAt > 0) { const w = (p.kit.riftWindow || 0.07) * (p.data.riftBonus || 1); if (G.time < p.riftAt - w) p.riftAt = 0; } // too early: rhythm broken
     if (Input.is('primary')) useAbility(p, 'primary');
+    p.freshClick = false;
     if (Input.hit('secondary') || (Input.is('secondary') && k.secondary && k.secondary.hold)) useAbility(p, 'secondary');
     if (Input.hit('q')) useAbility(p, 'q');
     if (Input.hit('e')) useAbility(p, 'e');

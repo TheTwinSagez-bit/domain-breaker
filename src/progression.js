@@ -10,7 +10,7 @@ const ACHIEVEMENTS = [
   ['combo20', 'Twenty Blows', 'Reach a 20-hit combo.'],
   ['secret', 'Secret Hunter', 'Discover a secret room.'],
   ['allsecrets', 'Cartographer', 'Find every secret in a campaign level.'],
-  ['untouched', 'Untouchable', 'Clear a campaign level without taking damage.'],
+  ['untouched', 'Untouchable', 'Clear a campaign chapter without taking damage (at least 8 kills).'],
   ['jackpot', 'Immortal Jackpot', 'Hit the jackpot as Hikaro.'],
   ['ch1', 'Last Train', 'Clear Chapter 1.'],
   ['ch5', 'Ward Closed', 'Clear Chapter 5.'],

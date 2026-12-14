@@ -103,7 +103,12 @@ function CampaignMode(chapter) {
   const L = CAMPAIGN[chapter - 1];
   return {
     id: 'campaign', chapter, L,
-    makeMap() { return genLevel({ seed: L.seed, theme: L.theme, rooms: L.rooms, pool: L.pool, density: L.density, lock: L.lock, secrets: L.secrets, bossRoom: !!L.boss, boss: L.boss, elites: L.elites, name: L.name, w: 46, h: 46 }); },
+    makeMap() {
+      const gen = seed => genLevel({ seed, theme: L.theme, rooms: L.rooms, pool: L.pool, density: L.density, lock: L.lock, secrets: L.secrets, bossRoom: !!L.boss, boss: L.boss, elites: L.elites, name: L.name, w: 46, h: 46 });
+      let m = gen(L.seed); // deterministic retry until a locked chapter really has a valid key/lock layout
+      for (let k = 1; L.lock && m.lockAt <= 0 && k < 40; k++) m = gen(L.seed + k * 7919);
+      return m;
+    },
     music() { return THEMES[L.theme].music; },
     setup() {
       spawnEnts(Game.map); const m = Game.map;
@@ -122,12 +127,12 @@ function CampaignMode(chapter) {
     info() { return 'CH ' + L.n + '  ' + Game.run.secrets + '/' + Game.map.secretsTotal + ' secrets'; },
     tryExit() {
       if (!this.gateOpen()) { Game.msg('The seal holds while its guardian lives', '#f66'); return; }
-      const G = Game; Audio.play('secret'); const d = Progress.d.campaign; const diff = Settings.s.difficulty;
+      const G = Game; Audio.play('secret'); const d = Progress.d.campaign; G.score += Math.round((500 + L.n * 250) * G.diff.score); const diff = Settings.s.difficulty;
       d.cleared = Math.max(d.cleared, L.n); d.diffCleared[diff] = Math.max(d.diffCleared[diff] || 0, L.n);
       const best = d.best[L.n] || {}; if (!best.score || G.score > best.score) d.best[L.n] = { score: G.score, time: G.run.time, char: G.player.kit.id, diff };
       if (L.n === 1) Progress.unlockAch('ch1'); if (L.n === 5) Progress.unlockAch('ch5');
       if (L.n === 10) { Progress.unlockAch('campaign'); if (diff === 'hard' || diff === 'nightmare') Progress.unlockAch('hardclear'); if (diff === 'nightmare') Progress.unlockAch('nightmare'); }
-      if (Progress.noDamage) Progress.unlockAch('untouched');
+      if (Progress.noDamage && G.run.kills >= 8) Progress.unlockAch('untouched');
       if (G.map.secretsTotal && G.run.secrets >= G.map.secretsTotal) Progress.unlockAch('allsecrets');
       Modes.end({ win: true, title: 'CHAPTER ' + L.n + ' CLEARED', sub: L.name, bonusXp: 150 + L.n * 60, next: L.n < 10 ? () => UI.chapterIntro(L.n + 1) : null, final: L.n === 10 });
     },
@@ -233,7 +238,7 @@ function DuelMode(oppId, aiDiff, theme) {
     spawnOpp() {
       const G = Game, m = G.map; if (this.opp) { G.actors = G.actors.filter(a => a !== this.opp && a.owner !== this.opp); }
       const o = spawnRogue(this.oppId, m.w / 2 + 0.5, 4.5, { hpMul: this.aiDiff === 'master' ? 1.3 : 1, alert: true, skill: DUEL_SKILL[this.aiDiff], name: CHAR[this.oppId].name });
-      o.a = Math.PI / 2; o.score = 0; this.opp = o; G.bossBar = o; o.def = { title: 'Sorcerer Duel — ' + this.aiDiff.toUpperCase() };
+      o.a = Math.PI / 2; o.score = 0; o.cd.f = 7; Game.player.cd.f = Math.max(Game.player.cd.f || 0, 7); this.opp = o; G.bossBar = o; o.def = { title: 'Sorcerer Duel — ' + this.aiDiff.toUpperCase() };
       G.banner = { text: 'ROUND ' + this.round, sub: Game.player.kit.name + '  vs  ' + CHAR[this.oppId].name, col: '#ff6a5a', t: 2.2 };
     },
     info() { return 'ROUND ' + this.round + '  ' + this.wins[0] + '-' + this.wins[1]; },
