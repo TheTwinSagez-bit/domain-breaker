@@ -154,7 +154,7 @@ body.touchgame .clickhint { bottom: auto; top: 58px; }
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"13f6fbc","date":"2026-12-14"};
+const BUILD_INFO = {"commit":"36d6974","date":"2026-12-14"};
 
 // ---- util.js ----
 'use strict';
@@ -390,7 +390,9 @@ const Input = {
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
-      if (was && !this.locked && Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true);
+      if (this.locked) this.lockAt = performance.now();
+      // a capture lost within 300 ms of being granted is a browser/host glitch, not the player pressing Esc: don't pause for it
+      if (was && !this.locked && performance.now() - (this.lockAt || 0) > 300 && Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true);
     });
   },
   lock() {

@@ -16,6 +16,7 @@ Status key: ✅ done and covered by automated tests · 🟡 done, needs human ve
 | v0.9 | Balance pass (duel TTK, Rift Flash timing, AI pacing), UI polish | ✅ (first pass) |
 | v1.0 | Docs, release notes, IP notes | ✅ |
 | v1.1 | GitHub Pages CI/CD, loading screen, start splash, embed (Google Sites) support, adaptive resolution | ✅ (automated); 🟡 live Google Sites embed needs a human check |
+| v1.2 | Settings crash fix + save hardening, damage/hazard feedback, Chapter 2 Shellback fix, turning/buffering, quit confirmation, notice placement, touch controls, QA/soak tests | ✅ (automated/simulated); 🟡 real touch devices, live Google Sites, hand-played Chapter 2 |
 
 ## Feature checklist
 - ✅ 30 playable fighters, each with 7 abilities + passive + domain/ultimate; all exercised by `tests/smoke.js`
@@ -30,11 +31,13 @@ Status key: ✅ done and covered by automated tests · 🟡 done, needs human ve
 - 🟡 Performance on real low-spec hardware (only headless measurements exist)
 - 🟡 Hand-played difficulty curve across the full campaign
 - ⬜ Gamepad support
-- ⬜ Touch controls
+- 🟡 Touch controls (v1.2) — automated on an emulated phone; needs real iOS/Android devices
+- ✅ Directional damage indicators, damage-source readout, hazard warnings, damage screen-effect setting (v1.2)
+- ✅ Quit/restart confirmation, dismissible notices (v1.2)
 - ⬜ Final, non-derivative character names (required before public release — see README)
 
 ## Ideas after 1.0
-- Gamepad (Gamepad API) and touch controls
+- Gamepad (Gamepad API)
 - Hand-authored set-piece rooms mixed into generated levels
 - More enemy families per theme; elite modifiers in Survival
 - Replays / ghost runs for Boss Rush

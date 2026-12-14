@@ -1,3 +1,29 @@
+# Domain Breaker 1.2.0 — Release Notes
+
+**Performance, Stability & Accessibility Update.** Play at https://thetwinsagez-bit.github.io/domain-breaker/ (after this release is merged and deployed), or offline from the in-game *Download Game* screen.
+
+## Highlights
+- **Settings no longer crash** (the reported `reading 'map'` error); old or damaged saves load safely and keep every valid setting.
+- **You can see what is hurting you:** directional damage arcs, a "what hit me" list above your portrait, glowing hazard floors and a warning while you stand in one. Damage flashes are shorter and can be turned down or off.
+- **Chapter 2 fix:** the Shellback (the shelled curse first met in Chapter 2) now really can be flanked, as designed: it no longer spins to face you every time it swings. Circle around it and hit its sides or back.
+- **Faster keyboard turning** (adjustable 1–8), **input buffering** for techniques, and **quit/restart confirmation** in the pause menu.
+- **Touchscreen controls** for phones, tablets and touch Chromebooks: joystick, drag-to-look and action buttons, shown automatically.
+- **Embedded play (Google Sites):** warnings no longer cover the score and timer and can be dismissed; a big "Open full game in a new tab" button on the start screen.
+
+## Getting started
+1. Tap or click the start screen. **PLAY** starts the next campaign chapter, or pick a mode.
+2. Keyboard & mouse: click inside the game to capture the mouse, Esc pauses. Touch: left thumb moves, drag on the right to look, **II** pauses.
+3. On a Chromebook, phone or older laptop the game starts on the **LOW** preset automatically.
+
+## Known limitations
+- Real low-spec hardware performance (Chromebooks, phones) is untested; only headless measurements exist (see TESTING.md).
+- Touch controls are verified in an emulated phone (Chromium, Pixel 7 profile) only — not yet on real iOS/Android devices.
+- Chromium is the only browser covered by automated tests (no Firefox/Safari automation).
+- No gamepad support.
+- Character names and IP review are outside this release (see README).
+
+---
+
 # Domain Breaker 1.0.0 — Release Notes
 
 **Play:** open `index.html`, or download `DomainBreaker.html` from the in-game *Download Game* screen (or `dist/`). One file, fully offline, any modern desktop browser.

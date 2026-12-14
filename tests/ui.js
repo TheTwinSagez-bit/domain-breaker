@@ -7,6 +7,7 @@ const { chromium } = require('playwright'); const path = require('path');
   const out = []; const ck = (name, ok, info) => { out.push(!!ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); };
   const btn = (scope, text) => pg.locator(scope + ' button', { hasText: text }).first().evaluate(e => e.click());
   await pg.click('#splash');
+  await pg.evaluate(() => { const op = Game.pause; window.__pauses = []; Game.pause = function (v) { if (v) window.__pauses.push((new Error().stack || '').split('\n').slice(2, 5).join(' | ')); return op.call(this, v); }; });
   await pg.evaluate(() => { Progress.reset(); Modes.start(SurvivalMode(), 'jojo', {}); });
   await pg.waitForTimeout(1500);
   const st0 = await pg.evaluate(() => { Game.pause(true); return { t: Game.run.time, x: Game.player.x, hp: Game.player.hp, kills: Game.kills }; });
@@ -25,7 +26,7 @@ const { chromium } = require('playwright'); const path = require('path');
   ck('Esc in pause > Settings returns to the pause menu', await pg.evaluate(() => !!document.querySelector('.panel.pause:not(.confirm)')));
   // Resume works after all that
   const rb = await pg.locator('.panel.pause button', { hasText: 'Resume' }).first().boundingBox(); await pg.mouse.click(rb.x + rb.width / 2, rb.y + rb.height / 2); await pg.waitForTimeout(1000);
-  const rs = await pg.evaluate(t => ({ active: Game.active, paused: Game.paused, t: Game.run.time, t0: t, panel: !!document.querySelector('.panel.pause') }), st0.t);
+  const rs = await pg.evaluate(t => ({ active: Game.active, paused: Game.paused, t: Game.run.time, t0: t, panel: !!document.querySelector('.panel.pause'), pauseCalls: window.__pauses.slice(-2) }), st0.t);
   ck('resume continues the same run', rs.active && !rs.paused && rs.t > rs.t0, rs);
   // Restart confirmation
   await pg.evaluate(() => Game.pause(true)); await pg.waitForTimeout(100);

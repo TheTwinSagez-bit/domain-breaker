@@ -101,7 +101,9 @@ const Input = {
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
-      if (was && !this.locked && Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true);
+      if (this.locked) this.lockAt = performance.now();
+      // a capture lost within 300 ms of being granted is a browser/host glitch, not the player pressing Esc: don't pause for it
+      if (was && !this.locked && performance.now() - (this.lockAt || 0) > 300 && Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true);
     });
   },
   lock() {

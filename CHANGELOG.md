@@ -8,6 +8,7 @@ Performance, stability & accessibility update (Development Order 001). No charac
 - Saved key bindings are validated: missing, malformed (strings, numbers, nulls, empty lists) or outdated entries fall back to `DEFAULT_KEYS`; unknown actions are dropped; wrong-typed settings fall back to defaults. Existing saves keep every valid value.
 - A corrupt save no longer disables saving for the whole session (it starts fresh and storage keeps working).
 - Pressing Esc to cancel a key rebind also closed the Settings screen.
+- Resuming could immediately re-pause if the browser granted mouse capture and dropped it again within a moment (seen in headless CI); a capture lost within 300 ms of being granted no longer pauses.
 - **Chapter 2 rapid health loss** — investigated with `tests/dmgsources.js`: almost all damage comes from the **Shellback**, first met in Chapter 2 (16 damage + knockback, blocks 85% of frontal damage). Its intended counter is flanking (it turns slowly), but it snapped to face its target every time a swing landed, so its shell faced you again after each attack. It now keeps its slow facing. Circle-strafing one Shellback: v1.1.0 5.8 s / 6–17 damage taken → v1.2.0 3.6 s / 0. Head-on fights are unchanged. Toxic sludge (12 dps + poison) in the tunnels also gave no cue about what was hurting you (see Added).
 - Damage-over-time ticks (poison, sludge, burn…) flashed the whole screen red every tick.
 - Low preset: hazard floors used a single texel when flat-shaded, which made lava nearly black.
