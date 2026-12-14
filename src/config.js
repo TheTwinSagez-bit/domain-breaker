@@ -25,10 +25,20 @@ const DEFAULT_SETTINGS = {
 const Settings = {
   s: null,
   init(saved) {
-    this.s = Object.assign({}, DEFAULT_SETTINGS, saved || {});
-    const k = {};
-    for (const a in DEFAULT_KEYS) k[a] = (this.s.keys && this.s.keys[a]) ? this.s.keys[a].slice() : DEFAULT_KEYS[a].slice();
-    this.s.keys = k;
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) saved = {};
+    this.s = Object.assign({}, DEFAULT_SETTINGS, saved);
+    // defensive: any setting whose saved value has the wrong type (old/corrupt saves) falls back to its default
+    for (const k in DEFAULT_SETTINGS) { if (k === 'keys') continue; const d = DEFAULT_SETTINGS[k]; if (d !== null && typeof this.s[k] !== typeof d) this.s[k] = d; if (typeof d === 'number' && !isFinite(this.s[k])) this.s[k] = d; }
+    this.s.keys = Settings.sanitizeKeys(saved.keys);
+  },
+  // key bindings: keep only valid saved codes per known action; missing/malformed/outdated entries use DEFAULT_KEYS
+  sanitizeKeys(keys) {
+    const k = {}; const src = keys && typeof keys === 'object' && !Array.isArray(keys) ? keys : {};
+    for (const a in DEFAULT_KEYS) {
+      const v = src[a]; const list = Array.isArray(v) ? v.filter(c => typeof c === 'string' && c.length > 0 && c.length < 40).slice(0, 2) : [];
+      k[a] = list.length ? list : DEFAULT_KEYS[a].slice();
+    }
+    return k;
   },
   applyPreset(p) {
     Object.assign(this.s, PRESETS[p]); this.s.preset = p;
@@ -53,7 +63,7 @@ const Input = {
     this.canvas = canvas;
     const onKey = (e, isDown) => {
       const code = e.code;
-      if (this.rebinding && isDown) { e.preventDefault(); const cb = this.rebinding; this.rebinding = null; cb(code); return; }
+      if (this.rebinding && isDown) { e.preventDefault(); e.dbRebind = true; const cb = this.rebinding; this.rebinding = null; cb(code); return; } // dbRebind: menus ignore the key that finished a rebind
       if (isDown) { if (!this.down.has(code)) this.pressed.add(code); this.down.add(code); if (this.anyKey) this.anyKey(code, e); }
       else { this.down.delete(code); this.released.add(code); }
       if (Game.active && (code === 'Tab' || code === 'Space' || code.startsWith('Arrow') || (code === 'KeyF' && e.ctrlKey === false))) e.preventDefault();
@@ -93,9 +103,9 @@ const Input = {
     try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { if (!this.lockFailed) { this.lockFailed = true; this.freeLook = true; if (typeof UI !== 'undefined' && UI.lockBlocked) UI.lockBlocked(); } }); } catch (e) { this.lockFailed = true; this.freeLook = true; }
   },
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
-  is(action) { const ks = Settings.s.keys[action]; for (let i = 0; i < ks.length; i++) if (this.down.has(ks[i])) return true; return false; },
-  hit(action) { const ks = Settings.s.keys[action]; for (let i = 0; i < ks.length; i++) if (this.pressed.has(ks[i])) return true; return false; },
-  up(action) { const ks = Settings.s.keys[action]; for (let i = 0; i < ks.length; i++) if (this.released.has(ks[i])) return true; return false; },
+  is(action) { const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.down.has(ks[i])) return true; return false; },
+  hit(action) { const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.pressed.has(ks[i])) return true; return false; },
+  up(action) { const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.released.has(ks[i])) return true; return false; },
   endFrame() { this.pressed.clear(); this.released.clear(); this.mdx = 0; this.mdy = 0; },
 };
 function keyName(code) {

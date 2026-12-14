@@ -87,7 +87,8 @@ const Store = {
   probe() { try { const k = '__db_probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); this.ok = true; } catch (e) { this.ok = false; } return this.ok; },
   load() {
     if (!this.ok) return this.mem ? JSON.parse(this.mem) : null;
-    try { const s = localStorage.getItem(this.key); return s ? JSON.parse(s) : null; } catch (e) { this.ok = false; return null; }
+    let s; try { s = localStorage.getItem(this.key); } catch (e) { this.ok = false; return null; }
+    try { const d = s ? JSON.parse(s) : null; return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch (e) { return null; } // corrupt save: start fresh, storage stays usable
   },
   save(data) {
     const str = JSON.stringify(data); this.mem = str;

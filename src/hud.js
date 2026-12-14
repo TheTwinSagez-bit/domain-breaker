@@ -111,7 +111,7 @@ const HUD = {
       const words = ab.name.split(/[\s:'-]+/).filter(Boolean); const abbr = words.length > 1 ? words[0][0] + words[1][0] : ab.name.slice(0, 2);
       this.text(abbr.toUpperCase(), bx + sw / 2, byy + 32, ready ? '#fff' : '#777', 18, 'center');
       if (cd > 0 && maxcd > 0) { c.fillStyle = 'rgba(0,0,0,0.6)'; c.beginPath(); c.moveTo(bx + sw / 2, byy + sw / 2); c.arc(bx + sw / 2, byy + sw / 2, sw * 0.7, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(cd / maxcd, 0, 1)); c.fill(); if (cd > 0.5) this.text(Math.ceil(cd) + '', bx + sw / 2, byy + 38, '#fff', 18, 'center'); }
-      this.text(keyName(Settings.s.keys[keyAct][0]), bx + 3, byy + 12, '#ffd84a', 11);
+      this.text(keyName(((Settings.s.keys[keyAct] || DEFAULT_KEYS[keyAct] || [])[0]) || ''), bx + 3, byy + 12, '#ffd84a', 11);
       if (ab.cost && p.maxEn > 0) this.text(Math.round(ab.cost * p.mods.costMul) + '', bx + sw - 3, byy + sw - 4, '#7cf', 10, 'right');
       if (isDom) this.text(ab.type === 'transform' ? 'ULT' : 'DOMAIN', bx + sw / 2, byy - 6, col, 10, 'center');
       bx += sw + gap;

@@ -11,7 +11,7 @@ const UI = {
     const resume = () => { Audio.init(); Audio.resume(); };
     window.addEventListener('pointerdown', resume); window.addEventListener('keydown', resume);
     this.root.addEventListener('click', e => { if (e.target.closest('button')) { Audio.init(); Audio.play('menu', 1, 0.5); } });
-    window.addEventListener('keydown', e => { if (e.code === 'Escape' && !Game.active && this.stack.length > 1 && !Input.rebinding) this.back(); });
+    window.addEventListener('keydown', e => { if (e.code === 'Escape' && !e.dbRebind && !Game.active && this.stack.length > 1 && !Input.rebinding) this.back(); });
     this.title();
     this.splash();
     this.flushToasts();
@@ -297,9 +297,10 @@ const UI = {
         el('h3', {}, 'Controls'), slider('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), slider('Keyboard turn speed', 'keyTurn', 1, 5, 0.1, v => v.toFixed(1)));
       const kb = el('div', { class: 'keys' });
       const names = { forward: 'Move forward', back: 'Move back', left: 'Strafe left', right: 'Strafe right', primary: 'Primary attack', secondary: 'Secondary', q: 'Special 1 (Q)', e: 'Special 2 (E)', r: 'Utility / energy (R)', domain: 'Domain / Ultimate', guard: 'Defense', dash: 'Dash', dodge: 'Dodge', interact: 'Interact', turnL: 'Turn left', turnR: 'Turn right', pause: 'Pause', panel: 'Training panel' };
-      for (const a of ACTIONS) {
+      for (const [a, label] of ACTIONS) {
+        if (!Array.isArray(s.keys[a]) || !s.keys[a].length) s.keys[a] = (DEFAULT_KEYS[a] || []).slice();
         const b = this.btn(s.keys[a].map(keyName).join(' / '), () => { b.textContent = 'Press a key or mouse button…'; b.classList.add('rebind-target', 'on'); Input.rebinding = code => { if (code !== 'Escape') { for (const o in s.keys) if (o !== a) s.keys[o] = s.keys[o].filter(c => c !== code); s.keys[a] = [code].concat(s.keys[a].filter(c => c !== code)).slice(0, 2); this.saveSettings(); } rerender(); }; }, 'small rebind-target');
-        kb.append(el('div', { class: 'krow' }, el('span', {}, names[a] || a), b));
+        kb.append(el('div', { class: 'krow' }, el('span', {}, names[a] || label || a), b));
       }
       body.append(kb, el('div', { class: 'row' }, this.btn('Reset key bindings', () => { for (const a in DEFAULT_KEYS) s.keys[a] = DEFAULT_KEYS[a].slice(); this.saveSettings(); rerender(); }, 'small'), this.btn('Reset all settings', () => { Settings.init(null); Settings.applyPreset(Main.guessPreset()); this.saveSettings(); rerender(); }, 'small')));
       body.append(el('h3', {}, 'Save data'), el('p', { class: 'hint' }, 'Progress is saved automatically in this browser. Export a save code to back it up or move it to another computer.'));
@@ -323,7 +324,7 @@ const UI = {
   },
   // ------------------------------------------------------------------ static pages
   howTo() {
-    const K = a => keyName(Settings.s.keys[a][0]);
+    const K = a => keyName(((Settings.s.keys[a] || DEFAULT_KEYS[a] || [])[0]) || '');
     this.show(() => this.panel('How to Play',
       el('div', { class: 'cols' },
         el('div', {}, el('h3', {}, 'Controls'), el('table', { class: 'res' }, ...[['Move', K('forward') + K('left') + K('back') + K('right')], ['Look', 'Mouse (click the game to capture)'], ['Primary attack', K('primary')], ['Secondary', K('secondary')], ['Special techniques', K('q') + ' / ' + K('e')], ['Utility / Focus energy', K('r')], ['Domain Expansion / Ultimate', K('domain')], ['Defense (hold)', K('guard')], ['Dash', K('dash')], ['Dodge (i-frames)', K('dodge')], ['Interact (doors, secrets, gate)', K('interact')], ['Pause', K('pause')]].map(([a, b]) => el('tr', {}, el('td', {}, a), el('td', {}, b))))),
