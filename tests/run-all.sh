@@ -7,4 +7,5 @@ node tests/smoke.js
 node tests/campaign.js
 node tests/download.js
 node tests/save.js
+node tests/input.js
 echo "ALL TESTS PASSED"

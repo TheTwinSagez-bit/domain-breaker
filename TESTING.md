@@ -15,12 +15,13 @@ bash tests/run-all.sh
 | `tests/campaign.js` | For every chapter: red key reachable from the start, exit gate reachable with the key **and unreachable without it** on locked chapters, boss reachable, every enemy reachable, every secret wall adjacent to reachable floor; then completing the chapter (boss killed, step onto gate) ends the run, records progress and unlocks fighters (21/30 after a full campaign; the rest come from duels, survival and account level). |
 | `tests/download.js` | Clicks **Download Game → Download DomainBreaker.html**, saves the file, verifies it is byte-identical to the build, opens it from `file://` in a fresh **offline** browser context, starts Training and simulates 2s: boots with zero errors and **zero network requests**. |
 | `tests/save.js` | Progress and settings survive a reload; export → reset → import round-trip restores everything; invalid codes are rejected. |
+| `tests/input.js` | Real browser keyboard/mouse events at 1366×768: menu clicks into Training, W moves, LMB attacks, Shift dashes, G guards, Q casts, Tab opens the training panel, Esc pauses, Resume works. |
 
 Helper scripts for manual investigation: `tests/boot.js` (boot + screenshot), `tests/shot.js` (run JS then screenshot), `tests/sim.js` (deterministic stepped simulation with logging).
 
 ### Latest results (v1.0.0 build)
 
-- `tests/run-all.sh`: **ALL TESTS PASSED** (smoke: 30/30 fighters, 0 runtime errors across all modes; campaign: 10/10 chapters valid and completable; download: identical, boots offline, 0 external requests; save: pass).
+- `tests/run-all.sh`: **ALL TESTS PASSED** (smoke: 30/30 fighters, 0 runtime errors across all modes; campaign: 10/10 chapters valid and completable; download: identical, boots offline, 0 external requests; save: pass; input: pass).
 
 ## Balance checks performed (stepped simulation)
 - Sorcerer-vs-sorcerer damage is scaled ×0.55 and the AI paces its primary attacks; with a naive non-guarding autopilot, duel rounds last ~8–15s. A human using guard/dodge lasts considerably longer.
