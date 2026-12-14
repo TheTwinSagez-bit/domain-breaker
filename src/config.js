@@ -103,7 +103,9 @@ const Input = {
   },
   lock() {
     try { window.focus(); } catch (e) { }
-    if (this.lockFailed || !this.canvas.requestPointerLock) { this.lockFailed = true; this.freeLook = true; return; }
+    if (!this.canvas.requestPointerLock) { this.lockFailed = true; this.freeLook = true; return; }
+    // after a failure keep playing in free-look, but quietly retry on later clicks (some hosts only allow capture after interaction)
+    if (this.lockFailed) { const now = performance.now(); if (now - (this.lastTry || 0) < 1500) return; this.lastTry = now; }
     try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { if (!this.lockFailed) { this.lockFailed = true; this.freeLook = true; if (typeof UI !== 'undefined' && UI.lockBlocked) UI.lockBlocked(); } }); } catch (e) { this.lockFailed = true; this.freeLook = true; }
   },
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); },

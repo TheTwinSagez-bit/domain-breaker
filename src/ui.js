@@ -11,26 +11,36 @@ const UI = {
     const resume = () => { Audio.init(); Audio.resume(); };
     window.addEventListener('pointerdown', resume); window.addEventListener('keydown', resume);
     this.root.addEventListener('click', e => { if (e.target.closest('button')) { Audio.init(); Audio.play('menu', 1, 0.5); } });
-    window.addEventListener('keydown', e => { if (e.code === 'Escape' && !e.dbRebind && !Game.active && this.stack.length > 1 && !Input.rebinding) this.back(); });
+    window.addEventListener('keydown', e => { if (e.code === 'Escape' && !e.dbRebind && (!Game.active || Game.paused) && this.stack.length > 1 && !Input.rebinding) this.back(); });
     this.title();
     this.splash();
     this.flushToasts();
   },
   // ------------------------------------------------------------------ hosting / embedding helpers
-  standaloneUrl() { return location.href.split('#')[0]; },
+  standaloneUrl() { const h = location.href.split('#')[0]; return /^https?:/.test(location.protocol) && !/googleusercontent|about:|blob:/.test(h) ? h : CANONICAL_URL; },
+  // dismissible notice (warnings that are not essential): ✕ closes it, "Don't show again" remembers that in the save
+  notice(id, text, col, t = 9) {
+    const dis = Progress.d && (Progress.d.dismissed || (Progress.d.dismissed = {})); if (dis && dis[id]) return null;
+    if (document.querySelector('.notice[data-id="' + id + '"]')) return null;
+    const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 400); };
+    const d = el('div', { class: 'toast notice', 'data-id': id, style: 'border-color:' + col + ';color:' + col }, el('div', {}, text),
+      el('div', { class: 'nrow' }, this.btn('Don\u2019t show again', () => { if (dis) { dis[id] = 1; Progress.save(); } close(); }, 'small'), this.btn('✕', close, 'small nclose')));
+    this.toastEl.append(d); if (t) setTimeout(close, t * 1000); return d;
+  },
   splash() {
     const sp = el('div', { id: 'splash' },
       el('div', { class: 'spin' }, 'CLICK OR PRESS ANY KEY TO START'),
-      el('div', { class: 'small' }, 'Best with keyboard & mouse · v' + VERSION + (BUILD.commit !== 'dev' ? ' (' + BUILD.commit + ')' : '')));
+      el('div', { class: 'small' }, 'Best with keyboard & mouse · v' + VERSION + (BUILD.commit !== 'dev' ? ' (' + BUILD.commit + ')' : '')),
+      Input.embedded ? this.standaloneBox() : '');
     const go = e => {
       if (e && e.type === 'keydown' && (e.ctrlKey || e.metaKey || e.altKey)) return;
       window.removeEventListener('keydown', go, true); sp.removeEventListener('pointerdown', go);
       Audio.init(); Audio.resume(); try { window.focus(); } catch (er) { } Music.play('menu');
       sp.classList.add('out'); document.body.classList.remove('presplash'); setTimeout(() => sp.remove(), 400);
-      if (!Store.ok) this.toastNow('Saving is blocked on this page — progress lasts this session only. Use "Open full game" to keep progress.', '#fb4');
+      if (!Store.ok) this.notice('storage', 'Saving is blocked on this page — progress lasts this session only. Use "Open full game ↗" to keep progress.', '#fb4', 12);
       if (e) { e.preventDefault(); e.stopPropagation(); }
     };
-    sp.addEventListener('pointerdown', go); window.addEventListener('keydown', go, true);
+    sp.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('.standalone, .standalone-link')) return; go(e); }); window.addEventListener('keydown', go, true);
     document.body.classList.add('presplash'); document.body.append(sp);
   },
   fullscreen() {
@@ -42,11 +52,17 @@ const UI = {
   },
   hostBar() {
     const row = el('div', { class: 'row hostbar' }, this.btn('⛶ Fullscreen', () => this.fullscreen(), 'small'));
-    if (Input.embedded) row.append(el('a', { class: 'btn small primary', href: this.standaloneUrl(), target: '_blank', rel: 'noopener' }, 'Open full game ↗'));
+    if (Input.embedded) row.append(el('a', { class: 'btn small primary standalone-link', href: this.standaloneUrl(), target: '_blank', rel: 'noopener' }, 'Open full game in a new tab ↗'));
     return row;
   },
+  // prominent standalone link for embedded play (Google Sites etc.): button + the plain address in case pop-ups are blocked
+  standaloneBox() {
+    const u = this.standaloneUrl();
+    return el('div', { class: 'standalone' }, el('a', { class: 'btn primary', href: u, target: '_blank', rel: 'noopener' }, '▶ Open full game in a new tab ↗'),
+      el('div', { class: 'small' }, 'Best controls & saving · ' + u.replace(/^https?:\/\//, '')));
+  },
   lockBlocked() {
-    this.toastNow('This page blocks mouse capture: move the mouse to look (screen edges keep turning) or use ←/→. For the best controls use "Open full game ↗".', '#fb4');
+    this.notice('lockwarn', 'This page blocks mouse capture: move the mouse to look (screen edges keep turning) or use ←/→. For full mouse control use "Open full game ↗".', '#fb4', 10);
     const h = document.getElementById('clickhint'); if (h) h.textContent = 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause';
   },
   // ------------------------------------------------------------------ helpers
@@ -236,11 +252,15 @@ const UI = {
   showPause() {
     const G = Game, p = G.player; this.root.className = 'menu dim';
     const moves = el('div', { class: 'abil compact' }); for (const s of ['primary', 'secondary', 'q', 'e', 'r', 'g', 'f']) { const ab = s === 'f' ? p.kit.domain : p.kit[s]; if (ab) moves.append(el('div', { class: 'ab' }, el('b', {}, '[' + keyName(Settings.s.keys[SLOT_ACTION[s]][0]) + '] ' + ab.name), el('div', {}, ab.desc))); }
-    const quitTo = () => { G.active = false; G.over = true; G.paused = false; Music.override = null; this.home(); };
+    const doQuit = () => { G.active = false; G.over = true; G.paused = false; Music.override = null; this.home(); };
+    // confirmation: Cancel (or Esc) returns to this pause menu with the run untouched
+    const confirmBox = (title, text, yes, act) => this.show(() => el('div', { class: 'panel pause confirm' }, el('h2', {}, title), el('p', {}, text),
+      el('div', { class: 'row' }, this.btn('Cancel — keep playing', () => this.back(), 'big primary'), this.btn(yes, act, 'big danger'))));
+    const quitTo = () => confirmBox('Quit this run?', 'Your progress in this run will be lost. Unlocks, achievements and records already earned are kept.', 'Quit to Menu', doQuit);
     const restart = () => { G.paused = false; const m = G.mode; const id = p.kit.id; G.active = false; G.over = true;
       if (m.id === 'campaign') this.startCampaign(m.chapter, id); else if (m.id === 'survival') Modes.start(SurvivalMode(), id, m.opts); else if (m.id === 'bossrush') Modes.start(BossRushMode(m.list), id); else if (m.id === 'duel') Modes.start(DuelMode(m.oppId, m.aiDiff), id, { diff: 'normal' }); else Modes.start(TrainingMode(), id); };
     this.stack = [() => el('div', { class: 'panel pause' }, el('h2', {}, 'PAUSED'), el('div', { class: 'small' }, (G.mode.id === 'campaign' ? 'Chapter ' + G.mode.chapter + ': ' + G.mode.L.name : G.mode.id.toUpperCase()) + ' · ' + p.kit.name + ' · ' + fmtTime(G.run.time)),
-      el('div', { class: 'col' }, this.btn('Resume', () => G.pause(false), 'big primary'), this.btn('Restart', restart), this.btn('Settings', () => this.settings()), this.btn('How to Play', () => this.howTo()), this.btn('Quit to Menu', quitTo), this.hostBar()),
+      el('div', { class: 'col' }, this.btn('Resume', () => G.pause(false), 'big primary'), this.btn('Restart', () => confirmBox('Restart this run?', 'The current run starts over from the beginning.', 'Restart', restart)), this.btn('Settings', () => this.settings()), this.btn('How to Play', () => this.howTo()), this.btn('Quit to Menu', quitTo), this.hostBar()),
       el('h3', {}, 'Moveset — ' + p.kit.name), moves)];
     this.show(this.stack[0], false);
   },

@@ -42,6 +42,7 @@ jobs:
           node tests/save.js
           node tests/settings.js
           node tests/combat.js
+          node tests/ui.js
           node tests/input.js
       - name: Test the assembled site over HTTP, standalone and embedded (Google Sites-style iframe)
         run: node tests/embed.js _site

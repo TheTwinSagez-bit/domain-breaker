@@ -98,3 +98,14 @@ textarea { width: 100%; background: #0a0610; color: #cfc; border: 1px solid #5a3
 a.btn { text-decoration: none; display: inline-block; }
 .title { animation: titlein 0.8s ease-out; } @keyframes titlein { from { opacity: 0; transform: translateY(12px); } }
 body.presplash .tmenu, body.presplash .tfoot, body.presplash .hostbar { visibility: hidden; }
+
+/* v1.2: in-game notices sit top-left, clear of the score, timer, minimap and boss bar */
+#ui.ingame ~ #toasts, #ui.dim ~ #toasts { right: auto; left: 12px; top: 13vh; max-width: min(300px, 26vw); }
+#ui.ingame ~ #toasts .toast { font-size: 12px; padding: 6px 10px; }
+.toast.notice { pointer-events: auto; }
+.notice .nrow { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+.notice .btn.small { padding: 2px 8px; font-size: 11px; }
+.standalone { margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.standalone .btn { font-size: 18px; padding: 10px 22px; }
+.standalone .small { color: #ccc; user-select: all; }
+.confirm p { max-width: 460px; margin: 10px auto 16px; }
