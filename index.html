@@ -158,7 +158,7 @@ body.touchgame .clickhint { bottom: auto; top: 58px; }
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"2c964b8","date":"2026-12-18"};
+const BUILD_INFO = {"commit":"96657de","date":"2026-12-18"};
 
 // ---- util.js ----
 'use strict';
@@ -4458,8 +4458,10 @@ const UI = {
     };
     // the splash stops catching the pointer as soon as it is pressed, so the click that ends the same tap / mouse click would
     // land on the title button underneath (it opened a random menu): swallow that one click
-    const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); window.removeEventListener('click', swallow, true); };
-    const onDown = e => { if (e.target.closest && e.target.closest('.standalone, .standalone-link')) return; window.addEventListener('click', swallow, true); setTimeout(() => window.removeEventListener('click', swallow, true), 800); go(e); };
+    // (some browsers send no click for it: a new press, or 800 ms, also ends the guard so a real tap is never eaten)
+    const unguard = () => { window.removeEventListener('click', swallow, true); window.removeEventListener('pointerdown', unguard, true); };
+    const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); unguard(); };
+    const onDown = e => { if (e.target.closest && e.target.closest('.standalone, .standalone-link')) return; window.addEventListener('click', swallow, true); setTimeout(() => window.addEventListener('pointerdown', unguard, true), 0); setTimeout(unguard, 800); go(e); };
     sp.addEventListener('pointerdown', onDown); window.addEventListener('keydown', go, true);
     document.body.classList.add('presplash'); document.body.append(sp);
   },
