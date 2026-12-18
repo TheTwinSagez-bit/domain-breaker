@@ -59,6 +59,23 @@ function baseActor(o) {
     ibuf: null, mbuf: null, dbuf: 0, _sx: 0, _sy: 0, _sd: 0, _vis: false, hzAcc: 0,
   }, o);
 }
+// V8 picks each field's representation from the first value stored in it (0 → small integer, null → "only ever null") and
+// deoptimises every function compiled against that guess the first time a fraction or an object arrives: once per session,
+// usually mid-fight (the first domain expansion stalled the renderer for 30-45 ms in the container, longer on slow devices).
+// Storing a fraction / an object once, then the original value, makes the hidden class general up front. Values are unchanged.
+function primeShape(o) {
+  for (const k in o) { const v = o[k];
+    if (typeof v === 'number') { if (Number.isInteger(v)) { o[k] = v + 0.5; o[k] = v; } }
+    else if (v === null) { o[k] = {}; o[k] = null; } }
+  return o;
+}
+let shapesPrimed = false;
+function primeActorShapes() { // once per session, at run start: throwaway sorcerer and curse (never added to the game) + the real player
+  const p = Game.player; if (p) primeShape(p); if (shapesPrimed) return; shapesPrimed = true;
+  const id = Game.nextId;
+  try { primeShape(makeSorcerer(CHARACTERS[0], 1.5, 1.5, 1, 'sorc')); const t = Object.keys(ENEMIES).find(k => !ENEMIES[k].boss); if (t) primeShape(makeCurse(t, 1.5, 1.5)); } catch (e) { }
+  Game.nextId = id;
+}
 function makeSorcerer(ch, x, y, team, ctrl, opt = {}) {
   const s = ch.stats; const diffHp = team === 1 ? Game.diff.enemyHp : 1;
   const a = baseActor({

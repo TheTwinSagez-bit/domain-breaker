@@ -122,6 +122,19 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
   check('B3 a second corruption does not overwrite the first backup', /\.corrupt\.\d+$/.test(b3b.corrupt) && b3b.first === '{"xp": 12, broken', b3b);
   await pg.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.includes('.corrupt')) localStorage.removeItem(k); });
 
+  // v1.3 performance: the run-start warm-up (primeActorShapes + Render.warmDomain) must leave no trace in the game state
+  const warm = await pg.evaluate(() => { Main.loop = () => { }; const ids = Game.nextId; Modes.start(TrainingMode(), 'jojo', {}); const p = Game.player;
+    return { domains: Game.domains.length, pdomain: p.domain, hp: p.hp === p.maxHp, actorsOk: Game.actors.every(a => a.kind !== 'sorc' || a === p || a.team !== 1 || a.ctrl !== 'sorc' || a.ai), warmed: Render.warmed, idsGrew: Game.nextId - ids, x: Number.isInteger(p.dashCharges) }; });
+  check('run-start warm-up leaves no domain, no stray actors and unchanged player values', warm.domains === 0 && warm.pdomain === null && warm.hp && warm.warmed && warm.x, warm);
+  // a closed domain's barrier seen from outside is textured (regression: its texture column was never set, so it drew flat)
+  const bar = await pg.evaluate(() => { const p = Game.player, f = CHARACTERS.map(c => c.domain).find(f => f && f.type !== 'open' && f.type !== 'transform' && f.r);
+    const m = Game.map; p.x = m.w / 2; p.y = m.h / 2; p.a = 0; let best = null;
+    for (let a = 0; a < 8 && !best; a++) { p.a = a * Math.PI / 4; const D = Domains.make(Game.player, f); D.caster = { team: 1, dead: false }; D.openT = 1; D.r = 2; D.x = p.x + Math.cos(p.a) * 3.2; D.y = p.y + Math.sin(p.a) * 3.2;
+      if (mapSolid(m, D.x | 0, D.y | 0)) continue; Game.domains = [D]; Render.frame(p, 0); Game.domains = [];
+      const W = Render.W, H = Render.H, x = W >> 1, seen = new Set(); for (let y = (H * 0.4) | 0; y < (H * 0.6) | 0; y++) seen.add(Render.buf[y * W + x]); best = { colours: seen.size, perp: +Render.zbuf[x].toFixed(2) }; }
+    return best; });
+  check('closed-domain barrier walls are drawn with their texture', bar && bar.colours > 3 && Math.abs(bar.perp - 1.2) < 0.3, bar);
+
   check('no page errors', errors.length === 0, errors);
   await b.close();
   const bad = results.filter(r => !r.ok);

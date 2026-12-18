@@ -158,7 +158,7 @@ body.touchgame .clickhint { bottom: auto; top: 58px; }
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"be9624a","date":"2026-12-18"};
+const BUILD_INFO = {"commit":"bb9c9a3","date":"2026-12-18"};
 
 // ---- util.js ----
 'use strict';
@@ -1434,6 +1434,23 @@ function baseActor(o) {
     domain: null, kbSrc: null, flashT: 0, shellT: 0, dashSpd: 0, dashDir: 0, dodgeDir: 0, dashHit: null, dashHits: null, lastTech: null, freshClick: false,
     ibuf: null, mbuf: null, dbuf: 0, _sx: 0, _sy: 0, _sd: 0, _vis: false, hzAcc: 0,
   }, o);
+}
+// V8 picks each field's representation from the first value stored in it (0 → small integer, null → "only ever null") and
+// deoptimises every function compiled against that guess the first time a fraction or an object arrives: once per session,
+// usually mid-fight (the first domain expansion stalled the renderer for 30-45 ms in the container, longer on slow devices).
+// Storing a fraction / an object once, then the original value, makes the hidden class general up front. Values are unchanged.
+function primeShape(o) {
+  for (const k in o) { const v = o[k];
+    if (typeof v === 'number') { if (Number.isInteger(v)) { o[k] = v + 0.5; o[k] = v; } }
+    else if (v === null) { o[k] = {}; o[k] = null; } }
+  return o;
+}
+let shapesPrimed = false;
+function primeActorShapes() { // once per session, at run start: throwaway sorcerer and curse (never added to the game) + the real player
+  const p = Game.player; if (p) primeShape(p); if (shapesPrimed) return; shapesPrimed = true;
+  const id = Game.nextId;
+  try { primeShape(makeSorcerer(CHARACTERS[0], 1.5, 1.5, 1, 'sorc')); const t = Object.keys(ENEMIES).find(k => !ENEMIES[k].boss); if (t) primeShape(makeCurse(t, 1.5, 1.5)); } catch (e) { }
+  Game.nextId = id;
 }
 function makeSorcerer(ch, x, y, team, ctrl, opt = {}) {
   const s = ch.stats; const diffHp = team === 1 ? Game.diff.enemyHp : 1;
@@ -3136,9 +3153,14 @@ const Domains = {
     Game.banner = { text: 'DOMAIN EXPANSION', sub: (isP ? '' : a.name + ': ') + f.name, col: f.color, t: castT + 0.4, cast: true };
     return true;
   },
+  // every field a domain ever gets is declared here, so all domains share one object shape (the renderer and AI stay optimised)
+  make(a, f) {
+    return { id: DOMID++, caster: a, def: f, x: a.x, y: a.y, r: f.r, t: 0, max: f.dur, data: {}, acc: 0, acc2: 0, open: f.type === 'open', active: true, openT: 0, inside: new Set(), outside: new Set(), barrierHp: 140 + (f.strength || 50) * 2,
+      closing: 0, started: false, clash: null, zone: null, wallTex: null, every: null, every2: null, left: null, randPoint: null, targets: null };
+  },
   open(a) {
     const f = a.k.f; Game.domainCasting = null; if (a.dead) return;
-    const D = { id: DOMID++, caster: a, def: f, x: a.x, y: a.y, r: f.r, t: 0, max: f.dur, data: {}, acc: 0, acc2: 0, open: f.type === 'open', active: true, openT: 0, inside: new Set(), outside: new Set(), barrierHp: 140 + (f.strength || 50) * 2 };
+    const D = Domains.make(a, f);
     D.every = (iv, fn) => { D.acc += Game.dtStep; if (D.acc >= iv) { D.acc -= iv; fn(); } };
     D.every2 = (iv, fn) => { D.acc2 += Game.dtStep; if (D.acc2 >= iv) { D.acc2 -= iv; fn(); } };
     D.left = () => Math.max(0, D.max - D.t);
@@ -3656,7 +3678,8 @@ const Render = {
       let tex, texX, b;
       if (barrier) {
         perp = bd; const hx = p.x + rdx * bd, hy = p.y + rdy * bd; const aa = Math.atan2(hy - barrier.y, hx - barrier.x);
-        tex = barrier.wallTex || (barrier.wallTex = genDomainTex(barrier.def.wall, barrier.def.color, barrier.def.color2)); // cached per domain: building the cache key per column allocated a string for every column, every frame texX = ((Math.floor((aa / TAU) * 64 * barrier.r) % 64) + 64) % 64;
+        tex = barrier.wallTex || (barrier.wallTex = genDomainTex(barrier.def.wall, barrier.def.color, barrier.def.color2)); // cached per domain (a per-column cache key allocated a string every column, every frame)
+        texX = ((Math.floor((aa / TAU) * 64 * barrier.r) % 64) + 64) % 64;
         const inside = dist(p.x, p.y, barrier.x, barrier.y) < barrier.r; b = inside ? 1 : 0.45; side = 0;
       } else {
         tex = TEX[hitTex] || TEX[1]; if (domWall && Math.hypot(p.x + rdx * perp - dcx, p.y + rdy * perp - dcy) < dR) tex = domWall;
@@ -3696,6 +3719,26 @@ const Render = {
     // ---------- vector layer: decals, particles ----------
     this.drawDecals();
     this.drawParticles();
+  },
+  // The first domain expansion of a session stalled the renderer (measured 15–45 ms frames in the container, longer on slow
+  // devices): the domain floor, wall and barrier paths had never run, so the optimised frame() was thrown away on first contact
+  // and ran unoptimised until recompiled. At run start (behind the loading banner) render a couple of frames with a stand-in
+  // domain, inside one and facing one from outside, so those paths are already warm. Real domain objects (Domains.make), no
+  // game state touched; once per session.
+  warmed: false,
+  warmDomain() {
+    const G = Game, p = G.player; if (this.warmed || !p || !G.map || !G.domains || G.domains.length) return; this.warmed = true;
+    const own = p.k && p.k.f, closed = CHARACTERS.map(c => c.domain).find(f => f && f.type !== 'open' && f.type !== 'transform' && f.r);
+    const defs = [closed]; if (own && own.r && own.type !== 'transform' && own !== closed) defs.push(own);
+    const keep = G.domains, shake = G.shake; G.shake = 0;
+    try {
+      for (const f of defs) for (const [openT, outside] of [[0.12, false], [1, false], [1, true]]) { // opening (barrier fills the view), open (domain floor / walls), seen from outside
+        const D = primeShape(Domains.make(p, f)); D.openT = Math.max(openT, 0.5 / D.r);
+        if (outside) { D.x = p.x + Math.cos(p.a) * (D.r + 1.5); D.y = p.y + Math.sin(p.a) * (D.r + 1.5); }
+        G.domains = [D]; const pd = p.domain; p.domain = D; this.frame(p, 0); p.domain = pd;
+      }
+    } catch (e) { }
+    G.domains = keep; G.shake = shake;
   },
   drawActor(a, fr, fg, fb, fogDist, light) {
     const S = SPR[a.sprite]; if (!S) return;
@@ -4187,6 +4230,7 @@ const Modes = {
     Music.override = null; Music.play(mode.music ? mode.music() : THEMES[m.theme].music);
     UI.enterGame(); Progress.d.stats.runs++;
     AI.updateFlow();
+    primeActorShapes(); Render.warmDomain();
   },
   end(result) {
     const G = Game; if (G.over) return; G.over = true; G.active = false;

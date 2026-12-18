@@ -185,7 +185,8 @@ const Render = {
       let tex, texX, b;
       if (barrier) {
         perp = bd; const hx = p.x + rdx * bd, hy = p.y + rdy * bd; const aa = Math.atan2(hy - barrier.y, hx - barrier.x);
-        tex = barrier.wallTex || (barrier.wallTex = genDomainTex(barrier.def.wall, barrier.def.color, barrier.def.color2)); // cached per domain: building the cache key per column allocated a string for every column, every frame texX = ((Math.floor((aa / TAU) * 64 * barrier.r) % 64) + 64) % 64;
+        tex = barrier.wallTex || (barrier.wallTex = genDomainTex(barrier.def.wall, barrier.def.color, barrier.def.color2)); // cached per domain (a per-column cache key allocated a string every column, every frame)
+        texX = ((Math.floor((aa / TAU) * 64 * barrier.r) % 64) + 64) % 64;
         const inside = dist(p.x, p.y, barrier.x, barrier.y) < barrier.r; b = inside ? 1 : 0.45; side = 0;
       } else {
         tex = TEX[hitTex] || TEX[1]; if (domWall && Math.hypot(p.x + rdx * perp - dcx, p.y + rdy * perp - dcy) < dR) tex = domWall;
@@ -225,6 +226,26 @@ const Render = {
     // ---------- vector layer: decals, particles ----------
     this.drawDecals();
     this.drawParticles();
+  },
+  // The first domain expansion of a session stalled the renderer (measured 15–45 ms frames in the container, longer on slow
+  // devices): the domain floor, wall and barrier paths had never run, so the optimised frame() was thrown away on first contact
+  // and ran unoptimised until recompiled. At run start (behind the loading banner) render a couple of frames with a stand-in
+  // domain, inside one and facing one from outside, so those paths are already warm. Real domain objects (Domains.make), no
+  // game state touched; once per session.
+  warmed: false,
+  warmDomain() {
+    const G = Game, p = G.player; if (this.warmed || !p || !G.map || !G.domains || G.domains.length) return; this.warmed = true;
+    const own = p.k && p.k.f, closed = CHARACTERS.map(c => c.domain).find(f => f && f.type !== 'open' && f.type !== 'transform' && f.r);
+    const defs = [closed]; if (own && own.r && own.type !== 'transform' && own !== closed) defs.push(own);
+    const keep = G.domains, shake = G.shake; G.shake = 0;
+    try {
+      for (const f of defs) for (const [openT, outside] of [[0.12, false], [1, false], [1, true]]) { // opening (barrier fills the view), open (domain floor / walls), seen from outside
+        const D = primeShape(Domains.make(p, f)); D.openT = Math.max(openT, 0.5 / D.r);
+        if (outside) { D.x = p.x + Math.cos(p.a) * (D.r + 1.5); D.y = p.y + Math.sin(p.a) * (D.r + 1.5); }
+        G.domains = [D]; const pd = p.domain; p.domain = D; this.frame(p, 0); p.domain = pd;
+      }
+    } catch (e) { }
+    G.domains = keep; G.shake = shake;
   },
   drawActor(a, fr, fg, fb, fogDist, light) {
     const S = SPR[a.sprite]; if (!S) return;

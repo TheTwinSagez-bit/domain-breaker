@@ -33,6 +33,7 @@ B1–B5 are **fixed on the development branch** (v1.3.0, not yet deployed; regre
 ## Performance concerns
 - **Survival late waves:** summoner curses (Brood) keep spawning, so later waves can hold 70+ live enemies (soak test, wave 8). JS cost stayed ~2 ms/frame on Low in the container, but this is the scene most likely to drop below 30 FPS on a low-spec Chromebook.
 - **Low preset + active domain** was 0.64 → 0.73 ms/frame in the A/B benchmark: within noise (±15 %) but the only figure that did not improve.
+- **First domain expansion of a session** hitched (V8 re-optimising the renderer): 27–37 ms worst frame in the container. *(dev branch: 13–18 ms after the run-start warm-up; the remaining spike is JIT compilation and needs a real-device check.)*
 - **File size** grew 5.6 % (445 → 470 KB raw, 131 → 139 KB gzip) in v1.2.0; still a single file with no dependencies.
 - ~~The soak test's autopilot never expands a domain~~ — corrected on the dev branch: it does (about once a simulated minute; the per-minute snapshot just rarely caught one active). The soak now reports `domainsUsed` and fails if none was expanded.
 

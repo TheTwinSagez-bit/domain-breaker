@@ -60,9 +60,14 @@ const Domains = {
     Game.banner = { text: 'DOMAIN EXPANSION', sub: (isP ? '' : a.name + ': ') + f.name, col: f.color, t: castT + 0.4, cast: true };
     return true;
   },
+  // every field a domain ever gets is declared here, so all domains share one object shape (the renderer and AI stay optimised)
+  make(a, f) {
+    return { id: DOMID++, caster: a, def: f, x: a.x, y: a.y, r: f.r, t: 0, max: f.dur, data: {}, acc: 0, acc2: 0, open: f.type === 'open', active: true, openT: 0, inside: new Set(), outside: new Set(), barrierHp: 140 + (f.strength || 50) * 2,
+      closing: 0, started: false, clash: null, zone: null, wallTex: null, every: null, every2: null, left: null, randPoint: null, targets: null };
+  },
   open(a) {
     const f = a.k.f; Game.domainCasting = null; if (a.dead) return;
-    const D = { id: DOMID++, caster: a, def: f, x: a.x, y: a.y, r: f.r, t: 0, max: f.dur, data: {}, acc: 0, acc2: 0, open: f.type === 'open', active: true, openT: 0, inside: new Set(), outside: new Set(), barrierHp: 140 + (f.strength || 50) * 2 };
+    const D = Domains.make(a, f);
     D.every = (iv, fn) => { D.acc += Game.dtStep; if (D.acc >= iv) { D.acc -= iv; fn(); } };
     D.every2 = (iv, fn) => { D.acc2 += Game.dtStep; if (D.acc2 >= iv) { D.acc2 -= iv; fn(); } };
     D.left = () => Math.max(0, D.max - D.t);

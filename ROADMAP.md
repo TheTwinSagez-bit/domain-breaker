@@ -57,7 +57,7 @@ Theme: **verify, harden and polish what exists** (driven by the v1.2.0 acceptanc
 | 1 Acceptance triage | ⬜ waiting for human test results (ACCEPTANCE_TESTING.md, now with a v1.3 section) |
 | 2 Fix confirmed bugs | ✅ B1–B5 fixed with regression tests; also fixed: mouse stuck captured on the pause menu, Tab not closing the Training panel, false "page blocks mouse capture" after Esc, ranged curses jittering behind walls, notices covering the Settings Back button |
 | 3 CI maintenance | ✅ checkout/setup-node v5 (Node 24); automatic release tag on version-bump deploys (`tag-release` job, runs on the next release); 🟡 Pages actions re-checked at next deploy |
-| 4 Low-end performance | 🟡 first step: stable object shapes (fewer V8 deopts), per-column domain-wall allocation removed; shape guard in the soak. Real-device FPS still needed; Brood cap still needs decision (c) |
+| 4 Low-end performance | 🟡 stable object shapes (fewer V8 deopts), per-column domain-wall allocation removed, shape guard in the soak, first-domain stall roughly halved (run-start warm-up), sound voice cap. Real-device FPS still needed; Brood cap still needs decision (c) |
 | 5 Gamepad | 🟡 implemented and tested with a mocked controller (`tests/gamepad.js`); needs a real-controller test |
 | 6 Accessibility | ✅ screen-flash intensity, HUD text size, hazard floor patterns, Reduce flashing & motion (`tests/a11y.js`) |
 | 7 Firefox & Safari in CI | ✅ cross-browser job: smoke, save, settings, combat, ui, fixes, a11y, gamepad on Firefox and WebKit |

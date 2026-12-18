@@ -86,6 +86,7 @@ const Modes = {
     Music.override = null; Music.play(mode.music ? mode.music() : THEMES[m.theme].music);
     UI.enterGame(); Progress.d.stats.runs++;
     AI.updateFlow();
+    primeActorShapes(); Render.warmDomain();
   },
   end(result) {
     const G = Game; if (G.over) return; G.over = true; G.active = false;
