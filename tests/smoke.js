@@ -1,6 +1,6 @@
 // Gameplay smoke test: every fighter uses every slot + domain in Training; every mode simulated.
 // node tests/smoke.js  (exit code 1 on any runtime error)
-const { chromium } = require('playwright'); const path = require('path');
+const { chromium } = require('./browser'); const path = require('path'); // DB_BROWSER picks the engine const path = require('path');
 (async () => {
   const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 960, height: 540 } });
   const errs = []; pg.on('pageerror', e => errs.push('pageerror: ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 4).join('\n')));

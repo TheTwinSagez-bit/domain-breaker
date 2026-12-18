@@ -1,7 +1,7 @@
 // Settings regression test (v1.2.0 M2). Covers the reported "Cannot read properties of undefined (reading 'map')" crash
 // when opening Settings, key remapping, sliders, reset buttons, persistence across reloads, and old/malformed saves.
 // node tests/settings.js
-const { chromium } = require('playwright'); const path = require('path');
+const { chromium } = require('./browser'); const path = require('path'); // DB_BROWSER picks the engine const path = require('path');
 const url = 'file://' + path.resolve(process.argv[2] || path.join(__dirname, '..', 'index.html')); // optional: path to another build, e.g. releases/DomainBreaker-v1.1.0.html
 const ready = pg => pg.waitForFunction(() => typeof Main !== 'undefined' && Main.ready, null, { timeout: 60000 });
 const results = []; const check = (name, ok, info) => { results.push({ name, ok: !!ok }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); };

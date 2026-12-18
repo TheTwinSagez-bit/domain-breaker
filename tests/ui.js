@@ -1,6 +1,6 @@
 // Interface regression test (v1.2.0 M4): quit/restart confirmation keeps the run, Esc in pause sub-menus,
 // in-game notice placement and dismissal. node tests/ui.js
-const { chromium } = require('playwright'); const path = require('path');
+const { chromium } = require('./browser'); const path = require('path'); // DB_BROWSER picks the engine const path = require('path');
 (async () => {
   const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 1280, height: 720 } }); const errors = []; pg.on('pageerror', e => errors.push(String(e)));
   await pg.goto('file://' + path.join(__dirname, '..', 'index.html')); await pg.waitForFunction(() => typeof Main !== 'undefined' && Main.ready, null, { timeout: 60000 });
