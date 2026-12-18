@@ -155,7 +155,7 @@ body.touchgame .clickhint { bottom: auto; top: 58px; }
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"c3812da","date":"2026-12-18"};
+const BUILD_INFO = {"commit":"83ba7df","date":"2026-12-18"};
 
 // ---- util.js ----
 'use strict';
@@ -403,6 +403,8 @@ const Input = {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
       if (this.locked) this.lockAt = performance.now();
+      // a capture requested just before pausing/opening a menu can be granted afterwards: give the mouse straight back (clicks would otherwise miss the menu)
+      if (this.locked && (!Game.active || Game.paused || Game.uiOpen || Game.over)) { try { document.exitPointerLock(); } catch (e) { } return; }
       // a capture lost within 300 ms of being granted is a browser/host glitch, not the player pressing Esc: don't pause for it
       if (was && !this.locked && Game.active && !Game.paused && !Game.over && !Game.uiOpen) { if (performance.now() - (this.lockAt || 0) > 300) Game.pause(true); else this.graceLossAt = performance.now(); }
     });
@@ -1381,7 +1383,7 @@ const Game = {
   active: false, paused: false, over: false, uiOpen: false, map: null, actors: [], projs: [], parts: [], zones: [], timers: [], floats: [], lights: [], domains: [],
   player: null, time: 0, mode: null, diff: DIFFICULTY.normal, score: 0, kills: 0, shake: 0, flash: 0, flashCol: '#f00', hitstop: 0, nextId: 1,
   grid: null, msgs: [], banner: null, run: null, keys: {}, flow: null, flowT: 0, training: {}, objective: '', bossBar: null, slowmo: 1,
-  pause(v) { if (this.over) return; this.paused = v; if (v) { Input.unlock(); UI.showPause(); } else { UI.hidePause(); Input.lock(); } },
+  pause(v) { if (this.over) return; this.paused = v; if (v) { Input.unlock(); UI.showPause(); } else { Input.endFrame(); UI.hidePause(); Input.lock(); } }, // resume: presses made in the menus (Esc, P) must not leak into the run and re-pause it
   msg(text, col = '#fff', t = 2.2) { this.msgs.push({ text, col, t, max: t }); if (this.msgs.length > 5) this.msgs.shift(); },
 };
 let PARTPOOL = [];

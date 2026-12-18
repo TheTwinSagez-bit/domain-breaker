@@ -31,7 +31,7 @@ const Game = {
   active: false, paused: false, over: false, uiOpen: false, map: null, actors: [], projs: [], parts: [], zones: [], timers: [], floats: [], lights: [], domains: [],
   player: null, time: 0, mode: null, diff: DIFFICULTY.normal, score: 0, kills: 0, shake: 0, flash: 0, flashCol: '#f00', hitstop: 0, nextId: 1,
   grid: null, msgs: [], banner: null, run: null, keys: {}, flow: null, flowT: 0, training: {}, objective: '', bossBar: null, slowmo: 1,
-  pause(v) { if (this.over) return; this.paused = v; if (v) { Input.unlock(); UI.showPause(); } else { UI.hidePause(); Input.lock(); } },
+  pause(v) { if (this.over) return; this.paused = v; if (v) { Input.unlock(); UI.showPause(); } else { Input.endFrame(); UI.hidePause(); Input.lock(); } }, // resume: presses made in the menus (Esc, P) must not leak into the run and re-pause it
   msg(text, col = '#fff', t = 2.2) { this.msgs.push({ text, col, t, max: t }); if (this.msgs.length > 5) this.msgs.shift(); },
 };
 let PARTPOOL = [];

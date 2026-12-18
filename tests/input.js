@@ -16,8 +16,7 @@ const { chromium } = require('playwright'); const path = require('path');
   await pg.keyboard.press('KeyQ'); await pg.waitForTimeout(100); const q = await pg.evaluate(() => (Game.player.cd.q || 0) > 0);
   await pg.keyboard.press('Tab'); await pg.waitForTimeout(150); const panel = await pg.evaluate(() => Game.uiOpen && !!document.querySelector('.training')); await pg.keyboard.press('Tab'); await pg.waitForTimeout(150);
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(150); const paused = await pg.evaluate(() => Game.paused && !!document.querySelector('.pause'));
-  const rb = await pg.locator('.panel.pause button', { hasText: 'Resume' }).first().boundingBox(); let resumed = false; // headless Chromium occasionally drops this click (~10%, pre-existing, not reproducible with instrumentation): retry, and log it
-  for (let i = 0; i < 3 && !resumed; i++) { if (i) { console.log('resume click retried'); const r = await pg.locator('.panel.pause button', { hasText: 'Resume' }).first().boundingBox(); if (r) Object.assign(rb, r); } await pg.mouse.click(rb.x + rb.width / 2, rb.y + rb.height / 2); await pg.waitForTimeout(150); resumed = await pg.evaluate(() => !Game.paused); }
+  const rb = await pg.locator('.panel.pause button', { hasText: 'Resume' }).first().boundingBox(); await pg.mouse.click(rb.x + rb.width / 2, rb.y + rb.height / 2); await pg.waitForTimeout(150); const resumed = await pg.evaluate(() => !Game.paused);
   const moved = Math.hypot(s1.x - s0.x, s1.y - s0.y);
   const res = { started: s0.active, char: s0.id, moved: +moved.toFixed(2), atk, dash, guard, q, panel, paused, resumed, errs };
   console.log(res); await b.close(); process.exit(s0.active && moved > 0.3 && atk && dash && guard && q && panel && paused && resumed && !errs.length ? 0 : 1);

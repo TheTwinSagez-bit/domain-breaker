@@ -106,6 +106,8 @@ const Input = {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
       if (this.locked) this.lockAt = performance.now();
+      // a capture requested just before pausing/opening a menu can be granted afterwards: give the mouse straight back (clicks would otherwise miss the menu)
+      if (this.locked && (!Game.active || Game.paused || Game.uiOpen || Game.over)) { try { document.exitPointerLock(); } catch (e) { } return; }
       // a capture lost within 300 ms of being granted is a browser/host glitch, not the player pressing Esc: don't pause for it
       if (was && !this.locked && Game.active && !Game.paused && !Game.over && !Game.uiOpen) { if (performance.now() - (this.lockAt || 0) > 300) Game.pause(true); else this.graceLossAt = performance.now(); }
     });

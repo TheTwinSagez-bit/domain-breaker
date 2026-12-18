@@ -72,6 +72,17 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
   check('B5 stale presses are not replayed', b5.staleIgnored, b5);
   check('B5 domain pressed mid-cast expands after the cast', b5.domainWait && b5.domainFired, b5);
 
+  // ---- mouse capture granted after the game paused is released at once (was: Resume/menu clicks swallowed by the capture) ----
+  await pg.evaluate(() => { Modes.start(TrainingMode(), 'jojo', {}); Game.uiOpen = false; });
+  await pg.mouse.click(640, 360); await pg.waitForTimeout(300);
+  await pg.evaluate(() => { Game.pause(true); window.addEventListener('mousedown', () => Input.canvas.requestPointerLock(), { once: true, capture: true }); }); await pg.waitForTimeout(300);
+  await pg.mouse.click(5, 5); await pg.waitForTimeout(400);
+  const late = await pg.evaluate(() => ({ captured: !!document.pointerLockElement, paused: Game.paused }));
+  check('late mouse capture while paused is released', !late.captured && late.paused, late);
+  const rb = await pg.locator('.panel.pause button', { hasText: 'Resume' }).first().boundingBox(); await pg.mouse.click(rb.x + rb.width / 2, rb.y + rb.height / 2); await pg.waitForTimeout(200);
+  check('Resume then works with a real click', await pg.evaluate(() => !Game.paused));
+  await pg.evaluate(() => { Game.active = false; Input.unlock(); });
+
   // ---- B3: a corrupt save is kept for recovery and the player is told ----
   await pg.evaluate(() => { localStorage.setItem(Store.key, '{"xp": 12, broken'); localStorage.removeItem(Store.key + '.corrupt'); });
   await pg.reload(); await ready(pg);

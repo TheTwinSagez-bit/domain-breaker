@@ -8,10 +8,11 @@
 - **B3** An unreadable save is now copied to `domainBreaker.save.v1.corrupt` (later ones get a timestamp suffix, the first copy is never overwritten) before a fresh profile starts, and a notice tells the player.
 - **B4** Pressing Esc within 300 ms of mouse capture released the mouse without pausing; the Esc keyup that follows now pauses.
 - **B5** Dash and dodge pressed during a dash/dodge (or ≤0.2 s before dodge is ready) and Domain pressed during a technique cast are buffered instead of dropped.
+- A mouse capture granted just after the game paused (e.g. Esc right after closing the Training panel) kept the mouse captured on the pause menu, so clicks such as **Resume** went nowhere; the capture is now released immediately. Resuming also discards presses made in the menus, so a stale Esc/P can't re-pause the run. (Root cause of the intermittent `input.js`/`ui.js` CI failures.)
 - Notices had no width limit and could cover the Settings **Back** button during a run; they are now at most 420 px wide, and sit bottom-right while a pause/results menu is open.
 
 ### Tests
-- New `tests/fixes.js` (19 checks) in run-all and both workflows. `tests/input.js` retries the headless Resume click (pre-existing ~10% flake in headless Chromium, logged when it happens).
+- New `tests/fixes.js` (21 checks) in run-all and both workflows.
 
 ## 1.2.0 — 2026-12-14 (production)
 **Released to production 2026-12-14 18:28 UTC**: PR #1, merge commit `0cbde4a`, *Deploy to GitHub Pages* run 49360165568 (all tests and deploy green). Tag `v1.2.0` → `0cbde4a` (to be created by the owner; see DEPLOYMENT.md). Known issues: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
