@@ -8,7 +8,7 @@ Confirmed by reading the code or from test/CI logs. **None are fixed in v1.2.0**
 | Touch controls on real iOS/Android devices | Only tested in Chromium's phone emulation. iOS Safari ignores `user-scalable=no` and handles some gestures differently; pinch/double-tap zoom may still be possible there. | High until tested |
 | Live Google Sites page | Embedding only tested with local iframes that mimic the Sites sandbox. | Medium |
 | Real-hardware frame rate (Chromebook, phones) | Only JavaScript cost in a headless container has been measured; no real FPS figures exist. | Medium |
-| Audio mix | No automated coverage at all. | Medium |
+| Audio mix | *(dev branch: `tests/audio.js` now checks that every sound exists, renders and doesn't clip, and that volumes and the voice cap work.)* Whether the mix *sounds* right (balance, fatigue, the voice cap in a crowded wave) still needs ears. | Medium |
 | Firefox / Safari | Automated tests use Chromium only. | Medium |
 | Chapter 2 difficulty after the fix | Simulation shows the Shellback can now be flanked; whether the chapter *feels* fair needs a human. | Medium |
 

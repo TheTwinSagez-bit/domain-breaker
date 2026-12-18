@@ -1,6 +1,6 @@
 // ===== audio.js — procedural Web Audio SFX + music (no external assets) =====
 const Audio = {
-  ctx: null, master: null, sfxBus: null, musBus: null, noiseBuf: null, ok: false, last: {}, voices: 0,
+  ctx: null, master: null, sfxBus: null, musBus: null, noiseBuf: null, ok: false, last: {}, voices: 0, ends: [], CAP: 28, HARD_CAP: 44, dropped: 0,
   init() {
     if (this.ctx) return;
     try {
@@ -32,6 +32,7 @@ const Audio = {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.012, dur * 0.2));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(bus || this.sfxBus); o.start(t); o.stop(t + dur + 0.02);
+    if (!bus) this.ends.push(t + dur + 0.02);
   },
   noise(dur, vol, ftype, f0, f1, delay = 0, q = 1, bus) {
     const c = this.ctx, t = c.currentTime + delay;
@@ -42,6 +43,7 @@ const Audio = {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(bus || this.sfxBus);
     s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+    if (!bus) this.ends.push(t + dur + 0.02);
   },
   // name, pitch multiplier, volume, optional world position
   play(name, p = 1, v = 1, x, y) {
@@ -54,6 +56,10 @@ const Audio = {
       v *= clamp(1.25 - d / 14, 0, 1);
       if (v < 0.03) return;
     }
+    // voice cap: crowded fights (late Survival waves) can stack 60+ overlapping sound effects, which costs low-end devices
+    // real audio-thread time and only adds mush; positional (world) sounds are dropped first, UI / player sounds at HARD_CAP
+    const e = this.ends; let n = 0; for (let i = 0; i < e.length; i++) if (e[i] > now) e[n++] = e[i]; e.length = n; this.voices = n;
+    if (n >= (x !== undefined ? this.CAP : this.HARD_CAP)) { this.dropped++; return; }
     const fn = SFX[name]; if (fn) { try { fn(this, p, v); } catch (e) { } }
   },
 };

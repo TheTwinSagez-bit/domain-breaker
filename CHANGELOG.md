@@ -19,11 +19,13 @@
 - Notices had no width limit and could cover the Settings **Back** button during a run; they are now at most 420 px wide, and sit bottom-right while a pause/results menu is open.
 
 ### Performance
+- **Sound voice cap:** at most 28 overlapping world sound effects (44 for menu / player sounds); crowded late Survival waves could stack 60+ at once (measured), which costs low-end devices audio-thread time and only adds mush. Distant positional sounds are dropped first.
 - Fewer JIT deoptimisations: actor objects, `Game` and `Render` now declare every property they ever get (17 actor fields such as `domain`, `kbSrc`, `dashDir`, `_vis`; `Game.gate/boss/dtStep`; the renderer's scratch tables). Adding them mid-fight changed object shapes and made V8 discard optimised code for the renderer and update loop, typically on the first domain expansion. Verified: no object gains properties during Survival, Duel or Campaign runs; deopt invalidations at the first expansion dropped from 42 to ~25. Frame-time effect is within the container's measurement noise; real-device check pending.
 - Domain barrier walls no longer rebuild a texture-cache key string for every screen column on every frame.
 
 ### Tests
 - `tests/soak.js`: when nothing is in sight the autopilot now walks a grid path to the nearest enemy, as a player would (a straggler out of sight used to stall the run). `tests/touch.js` reports what covers the Training button if the tap fails.
+- New `tests/audio.js` (11 checks): first automated audio coverage, in run-all, both workflows and the cross-browser job.
 - New `tests/gamepad.js` (28 checks, mocked `navigator.getGamepads`) in run-all, both workflows and the cross-browser job.
 - New `tests/a11y.js` (10 checks) in run-all, both workflows and the cross-browser job.
 - New cross-browser CI job: smoke, save, settings, combat, ui and fixes on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).
