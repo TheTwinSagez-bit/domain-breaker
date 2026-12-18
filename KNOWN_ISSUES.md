@@ -24,7 +24,7 @@ B1–B5 are **fixed on the development branch** (v1.3.0, not yet deployed; regre
 | B5 | Input buffering covers secondary/Q/E/R only; dash, dodge and domain presses made a moment too early are dropped. | `controlPlayer` in `src/main.js` | Low |
 
 ## Limitations
-- **No gamepad support.**
+- **No gamepad support** in production v1.2.0 (added on the development branch for v1.3.0; still needs a test on a real Xbox/PlayStation controller).
 - **Fullscreen on iPhone:** Safari on iPhone does not offer the Fullscreen API; the button reports "not available". (iPad: untested.)
 - **Saves are per browser and per site:** the Google Sites embed and the standalone page keep separate saves (Export/Import moves them).
 - `CANONICAL_URL` (the "Open full game" fallback inside sandboxed embeds) is hard-coded to this repository's GitHub Pages address; a fork or a renamed repo must change it in `src/util.js`.

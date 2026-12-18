@@ -96,6 +96,15 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
   check('refused re-capture after a successful one stays in mouse-capture mode', !ref.after.failed && !ref.after.free && !ref.after.warn, ref);
   check('a page that never granted capture switches to free-look and warns', ref.never.failed && ref.never.free && ref.never.warn, ref);
 
+  // ---- Tab / Esc close the Training options panel (they used to close it and reopen it / pause the next frame) ----
+  await pg.evaluate(() => { Modes.start(TrainingMode(), 'jojo', {}); Game.uiOpen = false; }); await pg.waitForTimeout(300);
+  const tabs = {};
+  const frames = () => pg.evaluate(() => { for (let i = 0; i < 3; i++) { Main.frame(1 / 60); Input.endFrame(); } }); // the loop is stubbed in this test
+  for (const k of ['Tab', 'Escape']) { await pg.keyboard.press('Tab'); await frames(); await pg.waitForTimeout(50); await frames(); tabs[k + 'Open'] = await pg.evaluate(() => Game.uiOpen && !!document.querySelector('.training'));
+    await pg.keyboard.press(k); await frames(); await pg.waitForTimeout(50); await frames(); tabs[k + 'Closed'] = await pg.evaluate(() => !Game.uiOpen && !document.querySelector('.training') && !Game.paused); }
+  check('Tab and Esc close the Training options panel and stay closed', tabs.TabOpen && tabs.TabClosed && tabs.EscapeOpen && tabs.EscapeClosed, tabs);
+  await pg.evaluate(() => { Game.active = false; });
+
   // ---- B3: a corrupt save is kept for recovery and the player is told ----
   await pg.evaluate(() => { localStorage.setItem(Store.key, '{"xp": 12, broken'); localStorage.removeItem(Store.key + '.corrupt'); });
   await pg.reload(); await ready(pg);

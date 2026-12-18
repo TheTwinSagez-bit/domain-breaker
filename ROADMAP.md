@@ -31,7 +31,7 @@ Status key: ✅ done and covered by automated tests · 🟡 done, needs human ve
 - 🟡 Audio balance and music (procedural; no automated perceptual test)
 - 🟡 Performance on real low-spec hardware (only headless measurements exist)
 - 🟡 Hand-played difficulty curve across the full campaign
-- ⬜ Gamepad support
+- 🟡 Gamepad support — implemented for v1.3.0 (`src/gamepad.js`, mocked-controller test `tests/gamepad.js`); needs a human test on a real controller
 - 🟡 Touch controls (v1.2) — automated on an emulated phone; needs real iOS/Android devices
 - ✅ Directional damage indicators, damage-source readout, hazard warnings, damage screen-effect setting (v1.2)
 - ✅ Quit/restart confirmation, dismissible notices (v1.2)

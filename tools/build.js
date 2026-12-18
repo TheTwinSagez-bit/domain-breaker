@@ -3,7 +3,7 @@
 // Usage: node tools/build.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
-const ORDER = ['util', 'config', 'audio', 'textures', 'sprites', 'maps', 'world', 'abilities', 'characters', 'enemies', 'domains', 'ai', 'render', 'hud', 'progression', 'modes', 'ui', 'touch', 'main'];
+const ORDER = ['util', 'config', 'audio', 'textures', 'sprites', 'maps', 'world', 'abilities', 'characters', 'enemies', 'domains', 'ai', 'render', 'hud', 'progression', 'modes', 'ui', 'touch', 'gamepad', 'main'];
 const { execSync } = require('child_process');
 let commit = process.env.GITHUB_SHA || ''; try { if (!commit) commit = execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim(); } catch (e) { commit = 'local'; }
 const date = new Date().toISOString().slice(0, 10);

@@ -22,10 +22,16 @@ const DEFAULT_SETTINGS = {
   dmgNumbers: true, crosshair: true, minimap: true, difficulty: 'normal', headBob: true, hitstop: true, autoRes: true,
   dmgFx: 1.0, hurtDir: true, settingsVer: 2,
   flashFx: 1.0, hudText: 1.0, hzPattern: false, // v1.3 accessibility: full-screen flash intensity, HUD message text size, patterned hazard floors
+  padSens: 1.0, padKeys: null, // v1.3 gamepad: right-stick look speed, button bindings (null = defaults)
   touchUi: 'auto', touchSens: 1.0, touchSize: 1.0, // touch controls: auto-detect / on / off, look speed, button size // v1.2: damage screen-effect intensity (0 = off), directional damage indicators
   keys: null,
 };
 const Settings = {
+  sanitizePad(pk) { // { action: [button index 0-16, ...] } — anything else falls back to the default layout
+    if (!pk || typeof pk !== 'object' || Array.isArray(pk)) return null;
+    const out = {}; for (const a in pk) { if (typeof DEFAULT_PAD !== 'undefined' && !DEFAULT_PAD[a]) continue; if (!Array.isArray(pk[a])) continue; out[a] = pk[a].filter(n => Number.isInteger(n) && n >= 0 && n <= 16).slice(0, 2); } // [] = deliberately unbound
+    return Object.keys(out).length ? out : null;
+  },
   s: null,
   init(saved) {
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) saved = {};
@@ -36,7 +42,7 @@ const Settings = {
     // v1.1 -> v1.2: keyboard turning was too slow; move players still on the old default to the new one
     if (!(saved.settingsVer >= 2) && saved.keyTurn === 2.6) this.s.keyTurn = DEFAULT_SETTINGS.keyTurn;
     if (!['auto', 'on', 'off'].includes(this.s.touchUi)) this.s.touchUi = 'auto'; this.s.touchSens = clamp(this.s.touchSens, 0.3, 3); this.s.touchSize = clamp(this.s.touchSize, 0.7, 1.4);
-    this.s.keyTurn = clamp(this.s.keyTurn, 1, 8); this.s.dmgFx = clamp(this.s.dmgFx, 0, 1); this.s.flashFx = clamp(this.s.flashFx, 0, 1); this.s.hudText = clamp(this.s.hudText, 0.8, 1.5); this.s.settingsVer = 2;
+    this.s.keyTurn = clamp(this.s.keyTurn, 1, 8); this.s.dmgFx = clamp(this.s.dmgFx, 0, 1); this.s.flashFx = clamp(this.s.flashFx, 0, 1); this.s.padSens = clamp(this.s.padSens, 0.3, 3); this.s.padKeys = Settings.sanitizePad(this.s.padKeys); this.s.hudText = clamp(this.s.hudText, 0.8, 1.5); this.s.settingsVer = 2;
   },
   // key bindings: keep only valid saved codes per known action; missing/malformed/outdated entries use DEFAULT_KEYS
   sanitizeKeys(keys) {
@@ -62,7 +68,7 @@ const DIFFICULTY = {
 // ---------- input ----------
 const Input = {
   down: new Set(), pressed: new Set(), released: new Set(), mdx: 0, mdy: 0, locked: false, canvas: null,
-  vdown: new Set(), vpressed: new Set(), vreleased: new Set(), tmove: { f: 0, s: 0 }, // touch controls (touch.js): actions by name + analog stick
+  vdown: new Set(), vpressed: new Set(), vreleased: new Set(), tmove: { f: 0, s: 0 }, pmove: { f: 0, s: 0 }, // touch controls (touch.js): actions by name + analog stick; pmove: gamepad left stick (gamepad.js)
   listeners: [], rebinding: null, anyKey: null,
   // embed support: when the host page blocks pointer lock (e.g. a sandboxed iframe) we fall back to free-mouse look
   embedded: (() => { try { return window.top !== window; } catch (e) { return true; } })(),
@@ -116,6 +122,7 @@ const Input = {
   lock() {
     try { window.focus(); } catch (e) { }
     if (typeof Touch !== 'undefined' && Touch.active()) return; // touch play never captures the pointer
+    if (typeof Pad !== 'undefined' && Pad.active) return; // nor does controller play (and a refused capture must not trigger free-look)
     if (!this.canvas.requestPointerLock) { this.lockFailed = true; this.freeLook = true; return; }
     // after a failure keep playing in free-look, but quietly retry on later clicks (some hosts only allow capture after interaction)
     if (this.lockFailed) { const now = performance.now(); if (now - (this.lastTry || 0) < 1500) return; this.lastTry = now; }
@@ -135,6 +142,7 @@ const Input = {
 };
 // v1.3 B2: what to show for an action — the on-screen touch button while touch controls are in use, else the bound key
 function actLabel(action) {
+  if (typeof Pad !== 'undefined' && Pad.active) return Pad.label(action);
   if (typeof Touch !== 'undefined' && Touch.active()) {
     if (action === 'panel') return '☰'; if (action === 'pause') return 'II';
     const b = TOUCH_BTNS.find(t => t[0] === action); if (b) return b[1];

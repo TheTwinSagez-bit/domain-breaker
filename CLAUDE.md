@@ -33,6 +33,7 @@ Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30
 | `modes.js` | `CAMPAIGN`, `UPGRADES`, `Modes.start/end`, Campaign/Survival/BossRush/Training/Duel modes, spawn helpers |
 | `ui.js` | all DOM menus (`UI`), training panel, download, notices, quit confirmation |
 | `touch.js` | touchscreen controls (`Touch`): joystick, look, buttons → `Input.vdown/vpressed/tmove`; auto-detect |
+| `gamepad.js` | controller support (`Pad`): polls the Gamepad API each frame → `Input.vdown/vpressed/pmove/mdx`; menu focus navigation; rebindable (`Settings.s.padKeys`, `DEFAULT_PAD`); auto-detect |
 | `main.js` | boot, game loop, player controller, per-actor update, zones/particles |
 
 ## Adding a fighter

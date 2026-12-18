@@ -10,7 +10,7 @@ const Main = {
     const steps = [['Carving walls…', () => genTextures()], ['Painting skies…', () => genSkies()], ['Summoning curses…', () => genSprites()]];
     for (let i = 0; i < CHARACTERS.length; i += 5) steps.push(['Awakening sorcerers… ' + Math.min(30, i + 5) + '/30', () => { for (const ch of CHARACTERS.slice(i, i + 5)) genCharacterSprites(ch); }]);
     steps.push(['Raising the throne…', () => { const sv = ENEMIES.sovereign; SPR.sovereign = { frames: makeFrames(48, 64, humanoidDraw(sv.vis), { cast: 1, block: 1 }), scale: 1.6, fly: 0, blood: '#5a2a8a' }; }]);
-    steps.push(['Opening the gate…', () => { UI.init(); Touch.init(); }]);
+    steps.push(['Opening the gate…', () => { UI.init(); Touch.init(); Pad.init(); }]);
     let i = 0; const fill = document.getElementById('bootfill'), msg = document.getElementById('bootmsg');
     const next = () => {
       if (i >= steps.length) { this.ready = true; this.last = performance.now(); const b = document.getElementById('boot'); if (b) { b.classList.add('done'); setTimeout(() => b.remove(), 500); } requestAnimationFrame(t => this.loop(t)); return; }
@@ -49,6 +49,7 @@ const Main = {
   },
   frame(dt) {
     const G = Game;
+    Pad.update(dt);
     if (!G.player || !G.map) { UI.tick(dt); return; }
     if (G.active && !G.paused) {
       if (Input.hit('pause')) { G.pause(true); }
@@ -108,7 +109,7 @@ const Main = {
     p.a = normAng(p.a + Input.mdx * 0.0022 * s.sens + ((Input.is('turnR') ? 1 : 0) - (Input.is('turnL') ? 1 : 0)) * s.keyTurn * dt);
     if (Input.freeLook && !Input.locked && Input.over) { const e = Input.mx < 0.1 ? -(0.1 - Input.mx) / 0.1 : Input.mx > 0.9 ? (Input.mx - 0.9) / 0.1 : 0; p.a = normAng(p.a + e * s.keyTurn * 1.2 * dt); } // edge-turn when the mouse can't be captured
     // movement intent
-    let f = (Input.is('forward') ? 1 : 0) - (Input.is('back') ? 1 : 0) + Input.tmove.f, st = (Input.is('right') ? 1 : 0) - (Input.is('left') ? 1 : 0) + Input.tmove.s;
+    let f = (Input.is('forward') ? 1 : 0) - (Input.is('back') ? 1 : 0) + Input.tmove.f + Input.pmove.f, st = (Input.is('right') ? 1 : 0) - (Input.is('left') ? 1 : 0) + Input.tmove.s + Input.pmove.s;
     if (p.st.confuse) { f = -f; st = -st; }
     const ca = Math.cos(p.a), sa = Math.sin(p.a);
     let mx = ca * f - sa * st, my = sa * f + ca * st; const L = Math.hypot(mx, my); if (L > 0) { const mag = Math.min(1, L); mx = mx / L * mag; my = my / L * mag; } // keys: full speed; touch stick: analog

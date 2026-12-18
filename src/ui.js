@@ -248,7 +248,7 @@ const UI = {
   // ------------------------------------------------------------------ in-game transitions
   enterGame() {
     Game.demo = false; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame';
-    this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, Touch.active() ? 'Left thumb: move  ·  drag on the right: look  ·  II pauses' : Input.freeLook ? 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause' : 'Click to capture the mouse  ·  ESC to pause'));
+    this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, Touch.active() ? 'Left thumb: move  ·  drag on the right: look  ·  II pauses' : Pad.active ? 'Left stick: move  ·  right stick: look  ·  MENU pauses' : Input.freeLook ? 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause' : 'Click to capture the mouse  ·  ESC to pause'));
     Input.lock();
   },
   showPause() {
@@ -281,7 +281,7 @@ const UI = {
   trainingPanel() {
     const G = Game; if (G.uiOpen) return; G.uiOpen = true; Input.unlock();
     const T = G.training; const p = G.player; const m = G.map;
-    const close = () => { box.remove(); G.uiOpen = false; Input.lock(); window.removeEventListener('keydown', kh); };
+    const close = () => { box.remove(); G.uiOpen = false; Input.endFrame(); Input.lock(); window.removeEventListener('keydown', kh); }; // endFrame: the Tab/Esc that closed the panel must not reopen it (or pause) next frame
     const kh = e => { if (e.code === 'Tab' || e.code === 'Escape') { e.preventDefault(); close(); } };
     setTimeout(() => window.addEventListener('keydown', kh), 0);
     const tog = (k, label) => { const b = this.btn(label + ': ' + (T[k] ? 'ON' : 'OFF'), () => { T[k] = !T[k]; b.textContent = label + ': ' + (T[k] ? 'ON' : 'OFF'); b.classList.toggle('on', T[k]); }, 'small' + (T[k] ? ' on' : '')); return b; };
@@ -323,6 +323,19 @@ const UI = {
       const tm = el('div', { class: 'row' }, el('b', {}, 'Touch controls: ')); for (const [v, l] of [['auto', 'AUTO'], ['on', 'ON'], ['off', 'OFF']]) tm.append(this.btn(l, () => { s.touchUi = v; this.saveSettings(); rerender(); }, 'small' + (s.touchUi === v ? ' on' : '')));
       body.append(el('h3', {}, 'Touchscreen'), tm, el('p', { class: 'hint' }, 'AUTO shows on-screen controls when you touch the screen and hides them when you use a keyboard or mouse.'),
         slider('Touch look speed', 'touchSens', 0.3, 3, 0.05, v => v.toFixed(2)), slider('Touch button size', 'touchSize', 0.7, 1.4, 0.05, v => Math.round(v * 100) + '%'));
+      // controller: look speed + rebindable buttons (press a controller button to bind)
+      const pk = el('div', { class: 'padkeys' });
+      const padNames = { primary: 'Primary attack', secondary: 'Secondary', q: 'Special 1 (Q)', e: 'Special 2 (E)', r: 'Utility / energy (R)', domain: 'Domain / Ultimate', guard: 'Defense', dash: 'Dash', dodge: 'Dodge', interact: 'Interact', panel: 'Training options', pause: 'Pause' };
+      for (const a of PAD_ACTIONS) {
+        const b = this.btn(Pad.binds(a).map(i => PAD_BTN_NAMES[i] || 'B' + i).join(' / ') || '— (unbound)', () => {
+          b.textContent = 'Press a controller button…'; b.classList.add('on');
+          Pad.rebinding = function rb(i) { if (a !== 'pause' && Pad.binds('pause').length === 1 && Pad.binds('pause')[0] === i) { b.textContent = PAD_BTN_NAMES[i] + ' is Pause — press another button…'; Pad.rebinding = rb; return; } const cur = {}; for (const o of PAD_ACTIONS) cur[o] = Pad.binds(o).filter(x => x !== i); cur[a] = [i].concat(cur[a]).slice(0, 2); s.padKeys = Settings.sanitizePad(cur); UI.saveSettings(); rerender(); }; // a button belongs to one action
+        }, 'small');
+        pk.append(el('div', { class: 'krow' }, el('span', {}, padNames[a] || a), b));
+      }
+      body.append(el('h3', {}, 'Controller'), el('p', { class: 'hint' }, Pad.get() ? 'Controller detected. ' : 'Connect a controller and press any button. ', 'Left stick moves, right stick looks. In menus: D-pad / left stick to move, A to select, B to go back, LB / RB to adjust sliders, MENU to resume.'),
+        slider('Controller look speed', 'padSens', 0.3, 3, 0.05, v => v.toFixed(2)), pk,
+        el('div', { class: 'row' }, this.btn('Reset controller buttons', () => { s.padKeys = null; this.saveSettings(); rerender(); }, 'small')));
       const kb = el('div', { class: 'keys' });
       const names = { forward: 'Move forward', back: 'Move back', left: 'Strafe left', right: 'Strafe right', primary: 'Primary attack', secondary: 'Secondary', q: 'Special 1 (Q)', e: 'Special 2 (E)', r: 'Utility / energy (R)', domain: 'Domain / Ultimate', guard: 'Defense', dash: 'Dash', dodge: 'Dodge', interact: 'Interact', turnL: 'Turn left', turnR: 'Turn right', pause: 'Pause', panel: 'Training panel' };
       for (const [a, label] of ACTIONS) {
@@ -357,7 +370,9 @@ const UI = {
       el('div', { class: 'cols' },
         el('div', {}, el('h3', {}, 'Controls'), el('table', { class: 'res' }, ...[['Move', K('forward') + K('left') + K('back') + K('right')], ['Look', 'Mouse (click the game to capture) · ' + K('turnL') + ' / ' + K('turnR') + ' turn (speed in Settings)'], ['Primary attack', K('primary')], ['Secondary', K('secondary')], ['Special techniques', K('q') + ' / ' + K('e')], ['Utility / Focus energy', K('r')], ['Domain Expansion / Ultimate', K('domain')], ['Defense (hold)', K('guard')], ['Dash', K('dash')], ['Dodge (i-frames)', K('dodge')], ['Interact (doors, secrets, gate)', K('interact')], ['Pause', K('pause')]].map(([a, b]) => el('tr', {}, el('td', {}, a), el('td', {}, b)))),
           el('h3', {}, 'Touchscreen'), el('table', { class: 'res' }, ...[['Move', 'Left thumb: drag anywhere on the left side'], ['Look', 'Drag anywhere on the right side'], ['Attack', 'ATK (hold) — drag from it to aim while attacking'], ['Techniques', 'Buttons show each technique\u2019s initials and cooldown'], ['Guard / Dash / Dodge', 'GRD (hold) · DASH · DODGE'], ['Domain', 'DOMAIN — glows gold when ready; tap fast in a clash'], ['Doors, secrets, gate', 'USE'], ['Pause', 'II (top-left)']].map(([a, b]) => el('tr', {}, el('td', {}, a), el('td', {}, b)))),
-          el('p', { class: 'hint' }, 'Touch controls appear automatically when you touch the screen. Settings → Touchscreen changes look speed and button size.')),
+          el('p', { class: 'hint' }, 'Touch controls appear automatically when you touch the screen. Settings → Touchscreen changes look speed and button size.'),
+          el('h3', {}, 'Controller'), el('table', { class: 'res' }, ...[['Move / look', 'Left stick / right stick'], ['Attack · secondary', 'RT · LT'], ['Special 1 · 2 · utility', 'RB · X · R3 or D-pad ↑'], ['Domain', 'Y'], ['Guard · dash · dodge', 'LB · A · B'], ['Interact', 'L3 or D-pad ↓'], ['Pause · training options', 'MENU · VIEW'], ['Menus', 'D-pad / left stick, A select, B back']].map(([k, v]) => el('tr', {}, el('td', {}, k), el('td', {}, v)))),
+          el('p', { class: 'hint' }, 'Any standard controller works once you press a button. Settings → Controller rebinds buttons and changes look speed.')),
         el('div', {}, el('h3', {}, 'Core combat'),
           el('p', {}, el('b', {}, 'Rift Flash: '), 'after a melee hit, a red ring closes on your crosshair. Strike again exactly as it closes for a 2.5× unblockable critical that restores energy and puts you "in the zone".'),
           el('p', {}, el('b', {}, 'Guard & Parry: '), 'hold Defense to block frontal damage using cursed energy. Start guarding just before a hit lands to PARRY — the attacker is staggered.'),

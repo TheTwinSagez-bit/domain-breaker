@@ -20,6 +20,7 @@ Retro first-person supernatural sorcery combat — a DOOM-style raycaster where 
 - **Progression:** unlocks, account XP/levels, per-fighter mastery with palette cosmetics, 27 achievements, high scores, statistics, difficulty unlocks, save export/import — all in `localStorage`, no accounts, no purchases.
 - Settings: presets, render resolution, FOV, particles, lighting, sky, floor textures, frame cap, shake, **damage screen effects (or off)**, damage direction indicators, head-bob, hit-stop, damage numbers, minimap, mouse sensitivity, keyboard turn speed, full key rebinding, touch controls (auto/on/off, look speed, button size), volumes, FPS/diagnostics overlay.
 - **Readable danger:** directional damage indicators, a "what hit me" readout (e.g. `-14 Shellback`, `-5 Toxic sludge`), pulsing hazard floors and an on-screen warning while you stand in one.
+- **Controller support** *(v1.3.0, in development)*: standard gamepads, rebindable, menu navigation.
 - **Touchscreen play:** virtual joystick, drag-to-look, attack/ability/domain/guard/dash/dodge buttons with cooldowns, full multi-touch.
 
 ## Controls (default, rebindable)
@@ -39,6 +40,8 @@ Retro first-person supernatural sorcery combat — a DOOM-style raycaster where 
 | Training panel | Tab |
 
 **Touchscreen** (shown automatically on phones/tablets, or Settings → Touchscreen → ON): left thumb anywhere on the left side = movement joystick · drag anywhere on the right = look · **ATK** (hold; drag from it to aim while attacking) · ability buttons labelled with the technique's initials · **GRD** guard (hold) · **DASH** / **DODGE** · **DOMAIN** (glows gold when ready; tap repeatedly in a clash) · **USE** doors/secrets/gate · **II** pause · **☰** training panel.
+
+**Controller** (any standard gamepad; press a button to start using it): left stick move · right stick look · **RT** attack · **LT** secondary · **RB** / **X** / **R3** specials · **Y** domain · **LB** guard (hold) · **A** dash · **B** dodge · **L3** / D-pad ↓ interact · **MENU** pause · **VIEW** training panel. Menus: D-pad or left stick, **A** select, **B** back. Rebind in Settings → Controller. *(In development for v1.3.0; not in the live v1.2.0 yet.)*
 
 ## Hosting & deployment
 
