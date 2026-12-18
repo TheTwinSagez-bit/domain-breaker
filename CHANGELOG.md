@@ -9,10 +9,13 @@
 - **B4** Pressing Esc within 300 ms of mouse capture released the mouse without pausing; the Esc keyup that follows now pauses.
 - **B5** Dash and dodge pressed during a dash/dodge (or ≤0.2 s before dodge is ready) and Domain pressed during a technique cast are buffered instead of dropped.
 - A mouse capture granted just after the game paused (e.g. Esc right after closing the Training panel) kept the mouse captured on the pause menu, so clicks such as **Resume** went nowhere; the capture is now released immediately. Resuming also discards presses made in the menus, so a stale Esc/P can't re-pause the run. (Root cause of the intermittent `input.js`/`ui.js` CI failures.)
+- Browsers refuse a mouse re-capture for about a second after the player leaves it with Esc; the game treated that like a page that blocks capture (permanent free-look plus the "This page blocks mouse capture" warning). A refusal now only counts as a block if capture has never worked in the session; otherwise the next click simply captures again.
 - Notices had no width limit and could cover the Settings **Back** button during a run; they are now at most 420 px wide, and sit bottom-right while a pause/results menu is open.
 
 ### Tests
-- New `tests/fixes.js` (21 checks) in run-all and both workflows.
+- New cross-browser CI job: smoke, save, settings, combat, ui and fixes on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).
+- GitHub Actions moved to `actions/checkout@v5` / `actions/setup-node@v5` (Node 24 runtime).
+- New `tests/fixes.js` (22 checks) in run-all and both workflows.
 
 ## 1.2.0 — 2026-12-14 (production)
 **Released to production 2026-12-14 18:28 UTC**: PR #1, merge commit `0cbde4a`, *Deploy to GitHub Pages* run 49360165568 (all tests and deploy green). Tag `v1.2.0` → `0cbde4a` (to be created by the owner; see DEPLOYMENT.md). Known issues: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

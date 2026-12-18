@@ -1,6 +1,6 @@
 // v1.3 regression tests for the bugs listed in KNOWN_ISSUES.md (B1–B5) and later fixes.
 // node tests/fixes.js
-const { chromium } = require('playwright'); const path = require('path');
+const { chromium } = require('./browser'); const path = require('path'); // DB_BROWSER picks the engine const path = require('path');
 const url = 'file://' + path.resolve(process.argv[2] || path.join(__dirname, '..', 'index.html'));
 const ready = pg => pg.waitForFunction(() => typeof Main !== 'undefined' && Main.ready, null, { timeout: 60000 });
 const results = []; const check = (name, ok, info) => { results.push({ name, ok: !!ok }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); };
@@ -75,13 +75,17 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
   // ---- mouse capture granted after the game paused is released at once (was: Resume/menu clicks swallowed by the capture) ----
   await pg.evaluate(() => { Modes.start(TrainingMode(), 'jojo', {}); Game.uiOpen = false; });
   await pg.mouse.click(640, 360); await pg.waitForTimeout(300);
-  await pg.evaluate(() => { Game.pause(true); window.addEventListener('mousedown', () => Input.canvas.requestPointerLock(), { once: true, capture: true }); }); await pg.waitForTimeout(300);
+  await pg.evaluate(() => { Game.pause(true); window.addEventListener('mousedown', () => { const r = Input.canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); }, { once: true, capture: true }); }); await pg.waitForTimeout(1300); // browsers refuse a re-capture right after an exit
   await pg.mouse.click(5, 5); await pg.waitForTimeout(400);
   const late = await pg.evaluate(() => ({ captured: !!document.pointerLockElement, paused: Game.paused }));
   check('late mouse capture while paused is released', !late.captured && late.paused, late);
   const rb = await pg.locator('.panel.pause button', { hasText: 'Resume' }).first().boundingBox(); await pg.mouse.click(rb.x + rb.width / 2, rb.y + rb.height / 2); await pg.waitForTimeout(200);
   check('Resume then works with a real click', await pg.evaluate(() => !Game.paused));
   await pg.evaluate(() => { Game.active = false; Input.unlock(); });
+
+  // ---- a refused re-capture after capture already worked is transient: no free-look switch, no "page blocks capture" warning ----
+  const ref = await pg.evaluate(() => { const o = { ever: Input.everLocked }; Input.lockRefused(); o.failed = Input.lockFailed; o.free = Input.freeLook; o.warn = !!document.querySelector('.notice[data-id="lockwarn"]'); return o; });
+  check('refused re-capture after a successful one stays in mouse-capture mode', ref.ever === true && !ref.failed && !ref.free && !ref.warn, ref);
 
   // ---- B3: a corrupt save is kept for recovery and the player is told ----
   await pg.evaluate(() => { localStorage.setItem(Store.key, '{"xp": 12, broken'); localStorage.removeItem(Store.key + '.corrupt'); });

@@ -99,13 +99,13 @@ const Input = {
       if (this.freeLook && Game.active && !Game.paused && !Game.uiOpen) this.mdx += clamp(e.movementX || 0, -60, 60);
     });
     document.addEventListener('mouseleave', () => { this.over = false; });
-    document.addEventListener('pointerlockerror', () => { if (!this.lockFailed) { this.lockFailed = true; this.freeLook = true; if (typeof UI !== 'undefined' && UI.lockBlocked) UI.lockBlocked(); } });
+    document.addEventListener('pointerlockerror', () => this.lockRefused());
     // losing focus (clicking outside an embed, alt-tab) pauses the run so keys can't get stuck
     window.addEventListener('blur', () => { this.down.clear(); if (Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true); });
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
-      if (this.locked) this.lockAt = performance.now();
+      if (this.locked) { this.lockAt = performance.now(); this.everLocked = true; }
       // a capture requested just before pausing/opening a menu can be granted afterwards: give the mouse straight back (clicks would otherwise miss the menu)
       if (this.locked && (!Game.active || Game.paused || Game.uiOpen || Game.over)) { try { document.exitPointerLock(); } catch (e) { } return; }
       // a capture lost within 300 ms of being granted is a browser/host glitch, not the player pressing Esc: don't pause for it
@@ -118,7 +118,13 @@ const Input = {
     if (!this.canvas.requestPointerLock) { this.lockFailed = true; this.freeLook = true; return; }
     // after a failure keep playing in free-look, but quietly retry on later clicks (some hosts only allow capture after interaction)
     if (this.lockFailed) { const now = performance.now(); if (now - (this.lastTry || 0) < 1500) return; this.lastTry = now; }
-    try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { if (!this.lockFailed) { this.lockFailed = true; this.freeLook = true; if (typeof UI !== 'undefined' && UI.lockBlocked) UI.lockBlocked(); } }); } catch (e) { this.lockFailed = true; this.freeLook = true; }
+    try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => this.lockRefused()); } catch (e) { this.lockFailed = true; this.freeLook = true; }
+  },
+  // a refusal after capture has already worked this session is transient (browsers refuse a re-capture for ~1 s after Esc): the next click retries.
+  // Only a page that has never granted capture (e.g. a sandboxed embed) switches to free-look and shows the warning.
+  lockRefused() {
+    if (this.everLocked || this.lockFailed) return;
+    this.lockFailed = true; this.freeLook = true; if (typeof UI !== 'undefined' && UI.lockBlocked) UI.lockBlocked();
   },
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
   is(action) { if (this.vdown.has(action)) return true; const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.down.has(ks[i])) return true; return false; },
