@@ -29,7 +29,8 @@ const Touch = {
     window.addEventListener('mousemove', e => { if (Settings.s.touchUi === 'auto' && this.usingTouch && (e.movementX || e.movementY) && performance.now() - this.lastTouch > 1500 && !e.sourceCapabilities?.firesTouchEvents) this.usingTouch = false; });
     // no pinch-zoom / double-tap zoom / long-press menus while playing (menus still scroll normally)
     for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
-    document.addEventListener('touchmove', e => { if (this.shown || (e.touches && e.touches.length > 1)) e.preventDefault(); }, { passive: false });
+    // e.cancelable: cancelling a move that can't be cancelled (a scroll already under way) only logs a console warning
+    document.addEventListener('touchmove', e => { if (e.cancelable && (this.shown || (e.touches && e.touches.length > 1))) e.preventDefault(); }, { passive: false });
     document.addEventListener('dblclick', e => { if (this.shown) e.preventDefault(); }, { passive: false });
   },
   active() { const m = Settings.s.touchUi; return m === 'on' || (m !== 'off' && this.usingTouch); },

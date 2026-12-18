@@ -50,6 +50,7 @@ jobs:
           node tests/gamepad.js
           node tests/audio.js
           node tests/monkey.js 1234 8
+          node tests/monkey.js 1234 6 touch
           node tests/soak.js 3
           node tests/input.js
       - name: Test the assembled site over HTTP, standalone and embedded (Google Sites-style iframe)

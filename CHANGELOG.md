@@ -7,6 +7,7 @@
 - **Accessibility** section in Settings: **Screen flashes** (0–100%; full-screen flashes from domains, clashes, parries, hits), **HUD text size** (80–150%; messages, objective, banner subtitles, damage-source readout), **Hazard floor patterns** (lava stripes, toxic dots, live-rail bars, thorn cross-hatch, so hazards don't rely on colour alone), and a **Reduce flashing & motion** button (flashes 20%, damage effects 30%, shake/head bob/hit-stop off). All persist and are sanitised on load. No measurable render cost with patterns off (`tests/abbench.js`).
 
 ### Fixed
+- Touch: the page no longer tries to cancel touch moves that can't be cancelled (Chrome logged an intervention warning for each during scrolls).
 - **B7:** a key rebind started in Settings stayed armed after leaving the screen without pressing a key; the next key pressed (even in a run) was silently rebound and the game threw an error that could blank the menu. Leaving or redrawing any screen now cancels a pending key or controller rebind. Found by the new monkey test; regression test in `tests/fixes.js`.
 - Controller (branch-only): holding MENU for more than a frame while moving could pause and immediately resume; a pending controller rebind survived leaving Settings and captured the next in-game button. Both fixed with tests.
 - Presses buffered just before being stunned (techniques since v1.2.0; domain and dash/dodge buffers added on the branch) fired when the stun ended, seconds later. A stun now drops them. Test in `tests/fixes.js`.
@@ -32,7 +33,7 @@
 - Domain barrier walls no longer rebuild a texture-cache key string for every screen column on every frame.
 
 ### Tests
-- New `tests/monkey.js`: seeded random keyboard / mouse / controller / menu input across every mode and fighter; in run-all and both workflows.
+- New `tests/monkey.js`: seeded random keyboard / mouse / controller / menu input across every mode and fighter, plus a `touch` mode (real multi-touch on a landscape phone); in run-all and both workflows.
 - `tests/soak.js`: when nothing is in sight the autopilot now walks a grid path to the nearest enemy, as a player would (a straggler out of sight used to stall the run). `tests/touch.js` reports what covers the Training button if the tap fails.
 - New `tests/audio.js` (11 checks): first automated audio coverage, in run-all, both workflows and the cross-browser job.
 - New `tests/gamepad.js` (28 checks, mocked `navigator.getGamepads`) in run-all, both workflows and the cross-browser job.
