@@ -122,6 +122,21 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
   check('B3 a second corruption does not overwrite the first backup', /\.corrupt\.\d+$/.test(b3b.corrupt) && b3b.first === '{"xp": 12, broken', b3b);
   await pg.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.includes('.corrupt')) localStorage.removeItem(k); });
 
+  // B9: on touch, the click that ends the splash tap fell through to the title button under it (opened a random menu; flaked the
+  // touch test). A mouse click is safe (it goes to the common ancestor of the press and release targets), so this needs a tap
+  // (Playwright's Firefox has no touch emulation).
+  if (process.env.DB_BROWSER !== 'firefox') {
+    const tc = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: !process.env.DB_BROWSER || process.env.DB_BROWSER === 'chromium' }); const tp = await tc.newPage();
+    await tp.goto(url); await ready(tp);
+    const tb = await tp.evaluate(() => { const b = [...document.querySelectorAll('#ui button')].find(x => /^Training/.test(x.textContent)); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await tp.touchscreen.tap(tb.x, tb.y); await tp.waitForTimeout(600);
+    const b9 = await tp.evaluate(() => ({ stack: UI.stack.length, train: [...document.querySelectorAll('#ui button')].some(x => /^Training/.test(x.textContent)), splash: !!document.querySelector('#splash'), active: Game.active }));
+    check('B9 the tap that dismisses the splash does not press the title button under it', !b9.splash && b9.stack === 1 && b9.train && !b9.active, b9);
+    await tp.touchscreen.tap(tb.x, tb.y); await tp.waitForTimeout(300);
+    check('B9 the next tap on the title works', await tp.evaluate(() => UI.stack.length > 1 || Game.active));
+    await tc.close();
+  }
+
   // v1.3 performance: the run-start warm-up (primeActorShapes + Render.warmDomain) must leave no trace in the game state
   const warm = await pg.evaluate(() => { Main.loop = () => { }; const ids = Game.nextId; Modes.start(TrainingMode(), 'jojo', {}); const p = Game.player;
     return { domains: Game.domains.length, pdomain: p.domain, hp: p.hp === p.maxHp, actorsOk: Game.actors.every(a => a.kind !== 'sorc' || a === p || a.team !== 1 || a.ctrl !== 'sorc' || a.ai), warmed: Render.warmed, idsGrew: Game.nextId - ids, x: Number.isInteger(p.dashCharges) }; });

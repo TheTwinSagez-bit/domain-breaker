@@ -14,6 +14,7 @@
 - **B5** Dash and dodge pressed during a dash/dodge (or ≤0.2 s before dodge is ready) and Domain pressed during a technique cast are buffered instead of dropped.
 - **B6:** the first-visit graphics preset guess only ever returned Low (the High / Medium branches had been commented out by mistake in v1.2.0), so other machines started on Medium values with no preset selected. `Settings.applyPreset` now ignores unknown names. Test in `tests/fixes.js`.
 - **B8:** pressing Esc (or the touch pause button) during Endless Survival's upgrade picker opened the pause menu over it and removed the picker, so after Resume the run stayed frozen for good. The game no longer pauses over an in-game overlay (pick an upgrade, or close the Training panel, first). Found by the monkey test; regression test in `tests/fixes.js`.
+- **B9:** on touch screens, the tap that dismissed the *Tap to start* screen also pressed the title-menu button under the finger, opening a random menu. The click from that tap is now swallowed. Found as a flaky touch test in CI; regression test in `tests/fixes.js`.
 - **B7:** a key rebind started in Settings stayed armed after leaving the screen without pressing a key; the next key pressed (even in a run) was silently rebound and the game threw an error that could blank the menu. Leaving or redrawing any screen now cancels a pending key or controller rebind. Found by the new monkey test; regression test in `tests/fixes.js`.
 - A Training panel removed by a screen change kept its key handler, which could later reset the game's overlay state under a newer panel (panel on screen but the game running underneath). Detached panels now drop their handler; the panel can also no longer be opened from the pause menu (touch ☰). Found by the monkey test (seed 21, now in run-all and CI).
 - Firefox: music and sound effects could throw `InvalidStateError: Navigated away from page` while the page was reloading or closing (new audio nodes on a page being unloaded). Audio now goes quiet on `pagehide` and resumes on `pageshow`.
@@ -46,7 +47,7 @@
 - New cross-browser CI job: smoke, save, settings, combat, ui, fixes, a11y, gamepad and audio on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).
 - Deploy workflow: new `tag-release` job creates the `v<VERSION>` tag on the deployed commit when a push to `main` changes `VERSION` (never on docs-only merges, never moves a tag).
 - GitHub Actions moved to `actions/checkout@v5` / `actions/setup-node@v5` (Node 24 runtime).
-- New `tests/fixes.js` (30 checks) in run-all and both workflows.
+- New `tests/fixes.js` (33 checks) in run-all and both workflows.
 
 ## 1.2.0 — 2026-12-14 (production)
 **Released to production 2026-12-14 18:28 UTC**: PR #1, merge commit `0cbde4a`, *Deploy to GitHub Pages* run 49360165568 (all tests and deploy green). Tag `v1.2.0` → `0cbde4a` (to be created by the owner; see DEPLOYMENT.md). Known issues: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

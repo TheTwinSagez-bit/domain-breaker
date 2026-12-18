@@ -41,7 +41,10 @@ const UI = {
       if (!Store.ok) this.notice('storage', 'Saving is blocked on this page — progress lasts this session only. Use "Open full game ↗" to keep progress.', '#fb4', 12);
       if (e) { e.preventDefault(); e.stopPropagation(); }
     };
-    const onDown = e => { if (e.target.closest && e.target.closest('.standalone, .standalone-link')) return; go(e); };
+    // the splash stops catching the pointer as soon as it is pressed, so the click that ends the same tap / mouse click would
+    // land on the title button underneath (it opened a random menu): swallow that one click
+    const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); window.removeEventListener('click', swallow, true); };
+    const onDown = e => { if (e.target.closest && e.target.closest('.standalone, .standalone-link')) return; window.addEventListener('click', swallow, true); setTimeout(() => window.removeEventListener('click', swallow, true), 800); go(e); };
     sp.addEventListener('pointerdown', onDown); window.addEventListener('keydown', go, true);
     document.body.classList.add('presplash'); document.body.append(sp);
   },
