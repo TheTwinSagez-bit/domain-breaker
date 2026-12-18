@@ -68,7 +68,7 @@ const UI = {
     const h = document.getElementById('clickhint'); if (h) h.textContent = 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause';
   },
   // ------------------------------------------------------------------ helpers
-  show(build, push = true) { Pad.rebinding = null; /* leaving or redrawing a screen cancels a pending controller rebind */ if (push) this.stack.push(build); else this.stack[this.stack.length - 1] = build; this.root.innerHTML = ''; this.root.className = 'menu'; const s = build(); this.root.append(s); this.root.scrollTop = 0; },
+  show(build, push = true) { Pad.rebinding = null; Input.rebinding = null; /* leaving or redrawing a screen cancels a pending key / controller rebind */ if (push) this.stack.push(build); else this.stack[this.stack.length - 1] = build; this.root.innerHTML = ''; this.root.className = 'menu'; const s = build(); this.root.append(s); this.root.scrollTop = 0; },
   back() { if (this.stack.length > 1) { this.stack.pop(); this.show(this.stack[this.stack.length - 1], false); } else this.title(); },
   home() { this.stack = []; this.title(); },
   btn(label, fn, cls = '', attrs = {}) { const b = el('button', Object.assign({ class: 'btn ' + cls }, attrs), label); b.onclick = fn; return b; },
@@ -247,7 +247,7 @@ const UI = {
   startDuel(id, opp, diff) { Modes.start(DuelMode(opp, diff), id, { diff: 'normal' }); },
   // ------------------------------------------------------------------ in-game transitions
   enterGame() {
-    Game.demo = false; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame'; Pad.rebinding = null;
+    Game.demo = false; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame'; Pad.rebinding = null; Input.rebinding = null;
     this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, Touch.active() ? 'Left thumb: move  ·  drag on the right: look  ·  II pauses' : Pad.active ? 'Left stick: move  ·  right stick: look  ·  MENU pauses' : Input.freeLook ? 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause' : 'Click to capture the mouse  ·  ESC to pause'));
     Input.lock();
   },
@@ -266,7 +266,7 @@ const UI = {
       el('h3', {}, 'Moveset — ' + p.kit.name), moves)];
     this.show(this.stack[0], false);
   },
-  hidePause() { Pad.rebinding = null; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame'; },
+  hidePause() { Pad.rebinding = null; Input.rebinding = null; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame'; },
   results(r) {
     Input.unlock(); this.root.className = 'menu dim'; this.stack = [];
     const p = Game.player;
@@ -307,7 +307,7 @@ const UI = {
   settings() {
     this.show(() => {
       const s = Settings.s; const body = el('div', { class: 'settings' });
-      const rerender = () => this.show(this.stack[this.stack.length - 1], false);
+      const rerender = () => { if (this.stack.length) this.show(this.stack[this.stack.length - 1], false); };
       const slider = (label, key, min, max, step, fmt = v => v) => { const val = el('span', { class: 'val' }, String(fmt(s[key]))); const i = el('input', { type: 'range', min, max, step, value: s[key] }); i.oninput = () => { s[key] = parseFloat(i.value); val.textContent = fmt(s[key]); if (key === 'renderW') s.preset = 'custom'; this.saveSettings(); }; return el('label', { class: 'set' }, el('span', {}, label), i, val); };
       const check = (label, key) => { const i = el('input', { type: 'checkbox' }); i.checked = !!s[key]; i.onchange = () => { s[key] = i.checked; this.saveSettings(); }; return el('label', { class: 'set' }, el('span', {}, label), i); };
       const pr = el('div', { class: 'row' }, el('b', {}, 'Preset: ')); for (const k of ['low', 'medium', 'high']) pr.append(this.btn(k.toUpperCase(), () => { Settings.applyPreset(k); this.saveSettings(); rerender(); }, 'small' + (s.preset === k ? ' on' : '')));

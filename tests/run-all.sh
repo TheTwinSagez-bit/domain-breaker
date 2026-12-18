@@ -17,6 +17,7 @@ node tests/fixes.js
 node tests/a11y.js
 node tests/gamepad.js
 node tests/audio.js
+node tests/monkey.js 1234 8
 node tests/soak.js 3
 node tests/input.js
 node tests/embed.js _site

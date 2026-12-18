@@ -36,6 +36,7 @@ jobs:
       - run: node tests/a11y.js
       - run: node tests/gamepad.js
       - run: node tests/audio.js
+      - run: node tests/monkey.js 1234 8
       - run: node tests/soak.js 3
       - run: node tests/input.js
       - run: node tests/embed.js _site

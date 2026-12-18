@@ -148,6 +148,14 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
     p.en = p.maxEn; p.adren = 100; p.cd = {}; p.dbuf = 0.35; p.ibuf = { slot: 'q', t: 0.3 }; p.mbuf = { act: 'dash', t: 0.2 }; addStatus(p, 'stun', 1.5);
     for (let i = 0; i < 150; i++) { Game.paused = false; Main.update(1 / 60); } return { stunEnded: !p.st.stun, dbuf: p.dbuf, ibuf: p.ibuf, mbuf: p.mbuf, domains: Game.domains.length, casting: !!p.casting, domainCasting: !!Game.domainCasting }; });
   check('a stun drops buffered domain / technique / dash presses', stun.stunEnded && stun.dbuf === 0 && stun.ibuf === null && stun.mbuf === null && stun.domains === 0 && !stun.domainCasting, stun);
+  // a key rebind armed in Settings is cancelled by leaving the screen (regression since v1.2.0: the next key pressed in a run was
+  // silently bound and redrawing the closed Settings screen threw "build is not a function", leaving a blank screen)
+  const kr = await pg.evaluate(() => { Game.over = true; Game.active = false; UI.home(); UI.settings(); const before = JSON.stringify(Settings.s.keys);
+    const btn = [...document.querySelectorAll('.keys button')][0]; btn.click(); const armed = !!Input.rebinding; UI.back();
+    const errs = Main.errors.length; Modes.start(TrainingMode(), 'jojo', {}); Game.uiOpen = false;
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyK', key: 'k' }));
+    return { armed, after: Input.rebinding, keysUnchanged: JSON.stringify(Settings.s.keys) === before, newErrors: Main.errors.length - errs, ui: document.querySelector('#ui').className }; });
+  check('leaving Settings cancels a pending key rebind (no stray binding, no error)', kr.armed && kr.after === null && kr.keysUnchanged && kr.newErrors === 0, kr);
   // first-visit preset guess (regression since v1.2.0: only 'low' could be returned; other machines got undefined)
   const gp = await pg.evaluate(() => { const set = (c, m) => { Object.defineProperty(navigator, 'hardwareConcurrency', { value: c, configurable: true }); Object.defineProperty(navigator, 'deviceMemory', { value: m, configurable: true }); return Main.guessPreset(); };
     const coarse = Touch.coarse(); const o = { big: set(8, 8), mid: set(4, 4), small: set(2, 8), coarse };
