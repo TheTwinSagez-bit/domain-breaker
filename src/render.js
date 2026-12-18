@@ -39,6 +39,8 @@ const Render = {
     return out;
   },
   W: 426, H: 240, canvas: null, ctx: null, img: null, buf: null, zbuf: null, S: 1, horizon: 120, cam: null, skyCol: null, stats: { sprites: 0, parts: 0 },
+  // per-frame scratch tables, allocated once here (adding them lazily changed Render's shape mid-game and deoptimised the renderer)
+  hzMin: new Float64Array(8), hzFlat: new Uint32Array(8), hzFlatOk: false, ringR: new Float32Array(4096), ringG: new Float32Array(4096), ringB: new Float32Array(4096),
   init(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false }); this.resize(); },
   resize() {
     const s = Settings.s; const W = Math.max(160, Math.round(s.renderW * (s.autoRes && typeof Main !== 'undefined' ? Main.resScale : 1) / 2) * 2), H = Math.round(W * 9 / 16);
@@ -92,7 +94,8 @@ const Render = {
     const tm = G.time;
     // hazards: damaging floors pulse so they read clearly at any preset; flat floors use each hazard's average colour
     const hzPat = !!Settings.s.hzPattern;
-    const hzMin = this.hzMin || (this.hzMin = new Float64Array(8)), hzFlat = this.hzFlat || (this.hzFlat = Render.hazardFlatColours());
+    if (!this.hzFlatOk) { this.hzFlat.set(Render.hazardFlatColours()); this.hzFlatOk = true; }
+    const hzMin = this.hzMin, hzFlat = this.hzFlat;
     { const pulse = 0.6 + 0.22 * Math.sin(tm * 4); for (let k = 1; k < 8; k++) hzMin[k] = k === HZ.WATER ? 0 : pulse; hzMin[HZ.LAVA] = 0.85 + 0.15 * Math.sin(tm * 3); } // per-frame hazard glow floor
     // domain floor rings: precompute colour by squared distance (avoids sqrt+sin per pixel — big win on slow CPUs)
     let ringR = null, ringG = null, ringB = null; const RQ = 16;
@@ -182,7 +185,7 @@ const Render = {
       let tex, texX, b;
       if (barrier) {
         perp = bd; const hx = p.x + rdx * bd, hy = p.y + rdy * bd; const aa = Math.atan2(hy - barrier.y, hx - barrier.x);
-        tex = genDomainTex(barrier.def.wall, barrier.def.color, barrier.def.color2); texX = ((Math.floor((aa / TAU) * 64 * barrier.r) % 64) + 64) % 64;
+        tex = barrier.wallTex || (barrier.wallTex = genDomainTex(barrier.def.wall, barrier.def.color, barrier.def.color2)); // cached per domain: building the cache key per column allocated a string for every column, every frame texX = ((Math.floor((aa / TAU) * 64 * barrier.r) % 64) + 64) % 64;
         const inside = dist(p.x, p.y, barrier.x, barrier.y) < barrier.r; b = inside ? 1 : 0.45; side = 0;
       } else {
         tex = TEX[hitTex] || TEX[1]; if (domWall && Math.hypot(p.x + rdx * perp - dcx, p.y + rdy * perp - dcy) < dR) tex = domWall;

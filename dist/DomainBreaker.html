@@ -158,7 +158,7 @@ body.touchgame .clickhint { bottom: auto; top: 58px; }
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"3defbef","date":"2026-12-18"};
+const BUILD_INFO = {"commit":"6cbe694","date":"2026-12-18"};
 
 // ---- util.js ----
 'use strict';
@@ -1401,6 +1401,7 @@ const Game = {
   active: false, paused: false, over: false, uiOpen: false, map: null, actors: [], projs: [], parts: [], zones: [], timers: [], floats: [], lights: [], domains: [],
   player: null, time: 0, mode: null, diff: DIFFICULTY.normal, score: 0, kills: 0, shake: 0, flash: 0, flashCol: '#f00', hitstop: 0, nextId: 1,
   grid: null, msgs: [], banner: null, run: null, keys: {}, flow: null, flowT: 0, training: {}, objective: '', bossBar: null, slowmo: 1,
+  gate: null, boss: null, dtStep: 0, // declared here so Game keeps one shape (properties added later deoptimise every hot function that reads Game)
   pause(v) { if (this.over) return; this.paused = v; if (v) { Input.unlock(); UI.showPause(); } else { Input.endFrame(); UI.hidePause(); Input.lock(); } }, // resume: presses made in the menus (Esc, P) must not leak into the run and re-pause it
   msg(text, col = '#fff', t = 2.2) { this.msgs.push({ text, col, t, max: t }); if (this.msgs.length > 5) this.msgs.shift(); },
 };
@@ -1422,6 +1423,10 @@ function baseActor(o) {
     guard: { on: false, t: 0 }, dodgeT: 0, dashT: 0, dashCharges: 2, dashMax: 2, dashRech: 0, iframes: 0, combo: 0, comboT: 0, riftAt: 0,
     mods: { spd: 1, dmg: 1, take: 1, crit: 0, cdMul: 1, costMul: 1, regen: 0, armor: 0, lifesteal: 0 }, moveX: 0, moveY: 0, data: {}, sprite: 'lurker', size: 1, solid: true,
     burnout: 0, adren: 0, transform: null, veil: 0, lastHitBy: null, summons: [], owner: null, life: 0, fp: { act: null, t: 0, dur: 0.3 }, focus: false, casting: null, immune: {},
+    // declared up front (not added mid-fight) so every actor keeps one hidden class: adding these later made V8 deoptimise the
+    // renderer and update loop on the first domain/dash/knockback, a 15-30 ms hitch (v1.3 performance)
+    domain: null, kbSrc: null, flashT: 0, shellT: 0, dashSpd: 0, dashDir: 0, dodgeDir: 0, dashHit: null, dashHits: null, lastTech: null, freshClick: false,
+    ibuf: null, mbuf: null, dbuf: 0, _sx: 0, _sy: 0, _sd: 0, _vis: false,
   }, o);
 }
 function makeSorcerer(ch, x, y, team, ctrl, opt = {}) {
@@ -3499,6 +3504,8 @@ const Render = {
     return out;
   },
   W: 426, H: 240, canvas: null, ctx: null, img: null, buf: null, zbuf: null, S: 1, horizon: 120, cam: null, skyCol: null, stats: { sprites: 0, parts: 0 },
+  // per-frame scratch tables, allocated once here (adding them lazily changed Render's shape mid-game and deoptimised the renderer)
+  hzMin: new Float64Array(8), hzFlat: new Uint32Array(8), hzFlatOk: false, ringR: new Float32Array(4096), ringG: new Float32Array(4096), ringB: new Float32Array(4096),
   init(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false }); this.resize(); },
   resize() {
     const s = Settings.s; const W = Math.max(160, Math.round(s.renderW * (s.autoRes && typeof Main !== 'undefined' ? Main.resScale : 1) / 2) * 2), H = Math.round(W * 9 / 16);
@@ -3552,7 +3559,8 @@ const Render = {
     const tm = G.time;
     // hazards: damaging floors pulse so they read clearly at any preset; flat floors use each hazard's average colour
     const hzPat = !!Settings.s.hzPattern;
-    const hzMin = this.hzMin || (this.hzMin = new Float64Array(8)), hzFlat = this.hzFlat || (this.hzFlat = Render.hazardFlatColours());
+    if (!this.hzFlatOk) { this.hzFlat.set(Render.hazardFlatColours()); this.hzFlatOk = true; }
+    const hzMin = this.hzMin, hzFlat = this.hzFlat;
     { const pulse = 0.6 + 0.22 * Math.sin(tm * 4); for (let k = 1; k < 8; k++) hzMin[k] = k === HZ.WATER ? 0 : pulse; hzMin[HZ.LAVA] = 0.85 + 0.15 * Math.sin(tm * 3); } // per-frame hazard glow floor
     // domain floor rings: precompute colour by squared distance (avoids sqrt+sin per pixel — big win on slow CPUs)
     let ringR = null, ringG = null, ringB = null; const RQ = 16;
@@ -3642,7 +3650,7 @@ const Render = {
       let tex, texX, b;
       if (barrier) {
         perp = bd; const hx = p.x + rdx * bd, hy = p.y + rdy * bd; const aa = Math.atan2(hy - barrier.y, hx - barrier.x);
-        tex = genDomainTex(barrier.def.wall, barrier.def.color, barrier.def.color2); texX = ((Math.floor((aa / TAU) * 64 * barrier.r) % 64) + 64) % 64;
+        tex = barrier.wallTex || (barrier.wallTex = genDomainTex(barrier.def.wall, barrier.def.color, barrier.def.color2)); // cached per domain: building the cache key per column allocated a string for every column, every frame texX = ((Math.floor((aa / TAU) * 64 * barrier.r) % 64) + 64) % 64;
         const inside = dist(p.x, p.y, barrier.x, barrier.y) < barrier.r; b = inside ? 1 : 0.45; side = 0;
       } else {
         tex = TEX[hitTex] || TEX[1]; if (domWall && Math.hypot(p.x + rdx * perp - dcx, p.y + rdy * perp - dcy) < dR) tex = domWall;

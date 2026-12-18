@@ -17,6 +17,10 @@
 - **Tab could not close the Training options panel** (it closed and reopened on the next frame; Esc closed it and opened the pause menu). Pre-existing since v1.1.0. Closing the panel now discards that frame's key presses.
 - Notices had no width limit and could cover the Settings **Back** button during a run; they are now at most 420 px wide, and sit bottom-right while a pause/results menu is open.
 
+### Performance
+- Fewer JIT deoptimisations: actor objects, `Game` and `Render` now declare every property they ever get (17 actor fields such as `domain`, `kbSrc`, `dashDir`, `_vis`; `Game.gate/boss/dtStep`; the renderer's scratch tables). Adding them mid-fight changed object shapes and made V8 discard optimised code for the renderer and update loop, typically on the first domain expansion. Verified: no object gains properties during Survival, Duel or Campaign runs; deopt invalidations at the first expansion dropped from 42 to ~25. Frame-time effect is within the container's measurement noise; real-device check pending.
+- Domain barrier walls no longer rebuild a texture-cache key string for every screen column on every frame.
+
 ### Tests
 - New `tests/gamepad.js` (28 checks, mocked `navigator.getGamepads`) in run-all, both workflows and the cross-browser job.
 - New `tests/a11y.js` (10 checks) in run-all, both workflows and the cross-browser job.

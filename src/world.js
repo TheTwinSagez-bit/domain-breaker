@@ -31,6 +31,7 @@ const Game = {
   active: false, paused: false, over: false, uiOpen: false, map: null, actors: [], projs: [], parts: [], zones: [], timers: [], floats: [], lights: [], domains: [],
   player: null, time: 0, mode: null, diff: DIFFICULTY.normal, score: 0, kills: 0, shake: 0, flash: 0, flashCol: '#f00', hitstop: 0, nextId: 1,
   grid: null, msgs: [], banner: null, run: null, keys: {}, flow: null, flowT: 0, training: {}, objective: '', bossBar: null, slowmo: 1,
+  gate: null, boss: null, dtStep: 0, // declared here so Game keeps one shape (properties added later deoptimise every hot function that reads Game)
   pause(v) { if (this.over) return; this.paused = v; if (v) { Input.unlock(); UI.showPause(); } else { Input.endFrame(); UI.hidePause(); Input.lock(); } }, // resume: presses made in the menus (Esc, P) must not leak into the run and re-pause it
   msg(text, col = '#fff', t = 2.2) { this.msgs.push({ text, col, t, max: t }); if (this.msgs.length > 5) this.msgs.shift(); },
 };
@@ -52,6 +53,10 @@ function baseActor(o) {
     guard: { on: false, t: 0 }, dodgeT: 0, dashT: 0, dashCharges: 2, dashMax: 2, dashRech: 0, iframes: 0, combo: 0, comboT: 0, riftAt: 0,
     mods: { spd: 1, dmg: 1, take: 1, crit: 0, cdMul: 1, costMul: 1, regen: 0, armor: 0, lifesteal: 0 }, moveX: 0, moveY: 0, data: {}, sprite: 'lurker', size: 1, solid: true,
     burnout: 0, adren: 0, transform: null, veil: 0, lastHitBy: null, summons: [], owner: null, life: 0, fp: { act: null, t: 0, dur: 0.3 }, focus: false, casting: null, immune: {},
+    // declared up front (not added mid-fight) so every actor keeps one hidden class: adding these later made V8 deoptimise the
+    // renderer and update loop on the first domain/dash/knockback, a 15-30 ms hitch (v1.3 performance)
+    domain: null, kbSrc: null, flashT: 0, shellT: 0, dashSpd: 0, dashDir: 0, dodgeDir: 0, dashHit: null, dashHits: null, lastTech: null, freshClick: false,
+    ibuf: null, mbuf: null, dbuf: 0, _sx: 0, _sy: 0, _sd: 0, _vis: false,
   }, o);
 }
 function makeSorcerer(ch, x, y, team, ctrl, opt = {}) {
