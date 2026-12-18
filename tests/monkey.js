@@ -22,13 +22,14 @@ const SEED = +(process.argv[2] || 1234), CHUNKS = +(process.argv[3] || 12), TOUC
     const pick = a => a[(R() * a.length) | 0];
     const KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyG', 'ShiftLeft', 'Space', 'KeyC', 'Tab', 'Escape', 'Digit1', 'Digit2', 'ArrowLeft', 'ArrowRight', 'Enter', 'KeyM'];
     const SKIP = /download|export|import|reset|fullscreen|open full|delete|wipe|copy/i; // file dialogs, downloads, progress wipes
-    const held = new Map(); const pad = window.__pad; const W = window.__monkey = { log: [], issues: [], frames: 0, stickFrames: 0, touchActFrames: 0 };
+    const held = new Map(); const pad = window.__pad; const W = window.__monkey = { log: [], issues: [], frames: 0, blankSince: 0, stickFrames: 0, touchActFrames: 0 };
     const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code, bubbles: true }));
     const mouse = (btn, down) => { const t = down ? (document.querySelector('canvas') || window) : window; t.dispatchEvent(new MouseEvent(down ? 'mousedown' : 'mouseup', { button: btn, bubbles: true, clientX: 640, clientY: 360 })); };
     const startRandom = () => { const ids = CHARACTERS.map(c => c.id), id = pick(ids), k = R();
       const m = k < 0.3 ? CampaignMode(1 + ((R() * CAMPAIGN.length) | 0)) : k < 0.5 ? SurvivalMode() : k < 0.65 ? BossRushMode([pick(BOSS_LIST)]) : k < 0.85 ? DuelMode(pick(ids), pick(['easy', 'normal', 'hard', 'master'])) : TrainingMode();
       W.log.push('start ' + m.id + ' ' + id); Modes.start(m, id, { diff: pick(['easy', 'normal', 'hard']) }); };
     W.step = n => {
+      if (W.blankSince && performance.now() - W.blankSince > 2000 && !Game.active && !document.querySelector('#ui button, .overlay button')) W.issues.push('finished run never showed its results @' + W.frames + ' ' + JSON.stringify({ stack: UI.stack.length, last: W.log.slice(-3) }));
       for (let i = 0; i < n; i++) {
         const r = R();
         if (r < 0.06) { const c = pick(KEYS); if (held.has(c)) { key(c, false); held.delete(c); } else { key(c, true); if (R() < 0.7) held.set(c, 1); else key(c, false); } }
@@ -55,7 +56,11 @@ const SEED = +(process.argv[2] || 1234), CHUNKS = +(process.argv[3] || 12), TOUC
         if (G.active && G.paused && !G.over && !document.querySelector('#ui').children.length) W.issues.push('paused with no pause menu (soft lock) @' + W.frames + ' ' + JSON.stringify(W.log.slice(-3)));
         if (G.active && G.uiOpen && !G.paused && !document.querySelector('.overlay')) W.issues.push('uiOpen with no overlay (soft lock) @' + W.frames + ' ' + JSON.stringify(W.log.slice(-3)));
         if (document.querySelector('.overlay') && !G.uiOpen) W.issues.push('stale overlay outside its screen @' + W.frames + ' ' + (G.mode && G.mode.id) + ' ' + JSON.stringify(W.log.slice(-3)) + ' ' + document.querySelector('.overlay').textContent.slice(0, 60) + ' parent=' + document.querySelector('.overlay').parentElement.id);
-        if (!G.active && !document.querySelector('#ui').children.length && !document.querySelector('.overlay') && !document.getElementById('splash')) W.issues.push('blank screen outside a run @' + W.frames + ' ' + JSON.stringify({ over: G.over, stack: UI.stack.length, cls: document.querySelector('#ui').className, last: W.log.slice(-3) }));
+        // blank = not in a run and no button anywhere (every menu has one). A finished run shows its frozen last frame until the results timer fires (0.9-1.4 s, wall clock); timers cannot run inside this
+        // synchronous chunk, so a finished run only counts as blank if its results are still missing 2 s later (checked between chunks)
+        const blank = !G.active && !document.querySelector('#ui button, .overlay button') && !document.querySelector('#splash:not(.out)');
+        if (blank && G.over) { if (!W.blankSince) W.blankSince = performance.now(); } else W.blankSince = 0;
+        if (blank && !G.over) W.issues.push('blank screen outside a run @' + W.frames + ' ' + JSON.stringify({ over: G.over, stack: UI.stack.length, cls: document.querySelector('#ui').className, last: W.log.slice(-3) }));
         if (W.issues.length > 40) break;
       }
       return { frames: W.frames, touchPlay: W.touchPlay | 0, fingers: W.fingers | 0, stick: W.stickFrames, touchAct: W.touchActFrames, errors: Main.errors.length, issues: W.issues.length, mode: Game.mode && Game.mode.id, active: Game.active, paused: Game.paused, ui: Game.uiOpen };
