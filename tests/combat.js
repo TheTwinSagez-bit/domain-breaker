@@ -1,7 +1,7 @@
 // Combat feedback & controls regression test (v1.2.0 M3). node tests/combat.js
 // Stepped simulation in a real browser: hazard warnings, damage-source readout, directional indicators,
 // damage screen-effect setting, keyboard-turn speed + migration, input buffering, shellback flanking fix.
-const { chromium } = require('./browser'); const path = require('path'); // DB_BROWSER picks the engine const path = require('path');
+const { chromium } = require('./browser'); const path = require('path'); // DB_BROWSER picks the engine
 (async () => {
   const b = await chromium.launch(); const pg = await b.newPage(); const errors = []; pg.on('pageerror', e => errors.push(String(e)));
   await pg.goto('file://' + path.join(__dirname, '..', 'index.html')); await pg.waitForFunction(() => typeof Main !== 'undefined' && Main.ready, null, { timeout: 60000 });

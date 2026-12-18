@@ -1,5 +1,5 @@
 // Save system: persistence across reload, export/import round-trip, settings persistence, reset. node tests/save.js
-const { chromium } = require('./browser'); const path = require('path'); // DB_BROWSER picks the engine const path = require('path');
+const { chromium } = require('./browser'); const path = require('path'); // DB_BROWSER picks the engine
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext(); const pg = await ctx.newPage(); const url = 'file://' + path.join(__dirname, '..', 'index.html');
   await pg.goto(url); await pg.waitForFunction(() => typeof Main !== 'undefined' && Main.ready, null, { timeout: 60000 });

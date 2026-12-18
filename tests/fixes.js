@@ -1,6 +1,6 @@
 // v1.3 regression tests for the bugs listed in KNOWN_ISSUES.md (B1–B5) and later fixes.
 // node tests/fixes.js
-const { chromium } = require('./browser'); const path = require('path'); // DB_BROWSER picks the engine const path = require('path');
+const { chromium } = require('./browser'); const path = require('path'); // DB_BROWSER picks the engine
 const url = 'file://' + path.resolve(process.argv[2] || path.join(__dirname, '..', 'index.html'));
 const ready = pg => pg.waitForFunction(() => typeof Main !== 'undefined' && Main.ready, null, { timeout: 60000 });
 const results = []; const check = (name, ok, info) => { results.push({ name, ok: !!ok }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); };
@@ -134,6 +134,16 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
       const W = Render.W, H = Render.H, x = W >> 1, seen = new Set(); for (let y = (H * 0.4) | 0; y < (H * 0.6) | 0; y++) seen.add(Render.buf[y * W + x]); best = { colours: seen.size, perp: +Render.zbuf[x].toFixed(2) }; }
     return best; });
   check('closed-domain barrier walls are drawn with their texture', bar && bar.colours > 3 && Math.abs(bar.perp - 1.2) < 0.3, bar);
+  // a closed domain's barrier stops a projectile fired in from outside and takes its damage; projectiles keep their shape
+  const bp = await pg.evaluate(() => { Modes.start(TrainingMode(), 'jojo', {}); Game.uiOpen = false; const p = Game.player, m = Game.map;
+    const ch = CHARACTERS.find(c => c.domain && c.domain.type !== 'open' && c.domain.type !== 'transform' && c.domain.r);
+    let cx = 0, cy = 0, ok = false; for (let y = 3; y < m.h - 3 && !ok; y++) for (let x = 3; x < m.w - 3 && !ok; x++) { let clear = true; for (let dx = -ch.domain.r - 3; dx <= 2 && clear; dx++) for (let dy = -1; dy <= 1; dy++) if (mapSolid(m, x + dx, y + dy)) { clear = false; break; } if (clear) { cx = x + 0.5; cy = y + 0.5; ok = true; } }
+    if (!ok) return { skipped: 'no open strip' };
+    const r = spawnRogue(ch.id, cx, cy, {}); p.x = cx - ch.domain.r - 2.5; p.y = cy; Domains.open(r); const D = r.domain; const hp0 = D.barrierHp;
+    const pr = spawnProj({ x: cx - D.r - 1, y: cy, vx: 8, vy: 0, dmg: 25, life: 3, owner: p }); const keys0 = Object.keys(pr).length;
+    for (let i = 0; i < 40 && Game.projs.includes(pr); i++) updateProjectiles(1 / 60);
+    return { removed: !Game.projs.includes(pr), hpDrop: hp0 - D.barrierHp, stoppedAt: +(cx - pr.x).toFixed(2), r: D.r, addedKeys: Object.keys(pr).length - keys0 }; });
+  check('a domain barrier stops projectiles from outside and loses their damage (no properties added to the projectile)', bp.skipped || (bp.removed && bp.hpDrop === 25 && Math.abs(bp.stoppedAt - bp.r) < 0.3 && bp.addedKeys === 0), bp);
 
   check('no page errors', errors.length === 0, errors);
   await b.close();

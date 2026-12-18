@@ -63,7 +63,7 @@ const Domains = {
   // every field a domain ever gets is declared here, so all domains share one object shape (the renderer and AI stay optimised)
   make(a, f) {
     return { id: DOMID++, caster: a, def: f, x: a.x, y: a.y, r: f.r, t: 0, max: f.dur, data: {}, acc: 0, acc2: 0, open: f.type === 'open', active: true, openT: 0, inside: new Set(), outside: new Set(), barrierHp: 140 + (f.strength || 50) * 2,
-      closing: 0, started: false, clash: null, zone: null, wallTex: null, every: null, every2: null, left: null, randPoint: null, targets: null };
+      closing: 0, started: false, clash: null, zone: null, wallTex: null, every: null, every2: null, left: null, randPoint: null, targets: null, projSide: new WeakMap() };
   },
   open(a) {
     const f = a.k.f; Game.domainCasting = null; if (a.dead) return;
@@ -76,9 +76,9 @@ const Domains = {
     for (const t of Game.actors) if (!t.dead && t.kind !== 'pickup' && t.kind !== 'prop' && dist(t.x, t.y, D.x, D.y) < D.r) D.inside.add(t.id);
     a.domain = D; Game.domains.push(D);
     if (!D.open) D.zone = AB.zone({ x: D.x, y: D.y, r: D.r, t: 1e9, kind: 'domainBarrier', domain: D, blockProj: (z, p) => {
-      const key = 'd' + D.id; const inNow = dist(p.x, p.y, D.x, D.y) < D.r;
-      if (p[key] === undefined) { p[key] = inNow; return false; }
-      if (p[key] !== inNow) { if (inNow) { D.barrierHp -= p.dmg; fxBurst(p.x, p.y, p.z, 6, f.color, 2); if (D.barrierHp <= 0) Domains.collapse(D, 'broken'); } return true; }
+      const inNow = dist(p.x, p.y, D.x, D.y) < D.r; const was = D.projSide.get(p); // which side each projectile started on (kept off the projectile, whose shape must not change)
+      if (was === undefined) { D.projSide.set(p, inNow); return false; }
+      if (was !== inNow) { if (inNow) { D.barrierHp -= p.dmg; fxBurst(p.x, p.y, p.z, 6, f.color, 2); if (D.barrierHp <= 0) Domains.collapse(D, 'broken'); } return true; }
       return false; } });
     Audio.play('domainOpen', a.pitch || 1, 1, a.x, a.y); addShake(0.9); fxRing(D.x, D.y, D.r, f.color, 40, 0.5);
     const isP = a === Game.player;
