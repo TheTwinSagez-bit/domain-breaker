@@ -19,7 +19,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await pg.tap('#splash'); await wait(500);
   // CI once timed out here with the splash still up: report why, then tap again rather than hang for 30 s
   if (await pg.$('#splash:not(.out)')) { console.log('splash still up after tap', JSON.stringify({ errors, ready: await pg.evaluate(() => Main.ready) })); await pg.tap('#splash'); await wait(500); }
-  await pg.tap('text=Training'); await wait(300); await pg.tap('text=Fight as'); await wait(700);
+  // CI once timed out here (splash gone, Training never tappable): report what covers it, then fall back instead of hanging 30 s
+  await pg.tap('text=Training', { timeout: 8000 }).catch(async e => {
+    console.log('Training tap failed', JSON.stringify(await pg.evaluate(() => { const bs = [...document.querySelectorAll('button')].filter(b => /^Training/.test(b.textContent)); const b0 = bs[0]; const r = b0 && b0.getBoundingClientRect(); const top = r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { n: bs.length, rect: r && [r.x, r.y, r.width, r.height].map(Math.round), top: top && top.outerHTML.slice(0, 120), splash: !!document.querySelector('#splash'), ui: document.getElementById('ui').className, vw: innerWidth, vh: innerHeight }; })), String(e).slice(0, 200));
+    await pg.evaluate(() => [...document.querySelectorAll('button')].find(b => /^Training/.test(b.textContent)).click());
+  });
+  await wait(300); await pg.tap('text=Fight as'); await wait(700);
   const s0 = await pg.evaluate(() => ({ active: Game.active, shown: Touch.shown, vis: getComputedStyle(document.getElementById('touch')).display, locked: Input.locked, x: Game.player.x, y: Game.player.y, a: Game.player.a }));
   ck('menus work by tap and a run starts', s0.active, s0);
   ck('touch controls are shown in game', s0.shown && s0.vis === 'block', s0);

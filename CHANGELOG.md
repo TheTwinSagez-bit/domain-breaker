@@ -3,7 +3,7 @@
 ## Unreleased (v1.3.0 in development on `claude/stoic-pascal-zxjfw1`; not deployed)
 
 ### Added
-- **Controller support** (`src/gamepad.js`): any standard-mapping gamepad, auto-detected on first use. Sticks move and look (dead zone, analog movement, look speed setting), every action on a button (RT attack, LT secondary, RB/X/R3 specials, Y domain, LB guard, A dash, B dodge, L3/D-pad ↓ interact, MENU pause/resume, VIEW training panel), prompts and HUD show controller button names, no mouse capture while using it, unplugging pauses the run. Menus: D-pad / left stick move a visible focus ring, A selects, B goes back, LB/RB adjust sliders. **Settings → Controller** rebinds every action (a button belongs to one action; Pause can't be left unbound) and persists. Keyboard or mouse use hands control straight back. Needs a human test on a real controller.
+- **Controller support** (`src/gamepad.js`): any standard-mapping gamepad, auto-detected on first use (the Gamepad API is not touched until the browser reports a controller). Sticks move and look (dead zone, analog movement, look speed setting), every action on a button (RT attack, LT secondary, RB/X/R3 specials, Y domain, LB guard, A dash, B dodge, L3/D-pad ↓ interact, MENU pause/resume, VIEW training panel), prompts and HUD show controller button names, no mouse capture while using it, unplugging pauses the run. Menus: D-pad / left stick move a visible focus ring, A selects, B goes back, LB/RB adjust sliders. **Settings → Controller** rebinds every action (a button belongs to one action; Pause can't be left unbound) and persists. Keyboard or mouse use hands control straight back. Needs a human test on a real controller.
 - **Accessibility** section in Settings: **Screen flashes** (0–100%; full-screen flashes from domains, clashes, parries, hits), **HUD text size** (80–150%; messages, objective, banner subtitles, damage-source readout), **Hazard floor patterns** (lava stripes, toxic dots, live-rail bars, thorn cross-hatch, so hazards don't rely on colour alone), and a **Reduce flashing & motion** button (flashes 20%, damage effects 30%, shake/head bob/hit-stop off). All persist and are sanitised on load. No measurable render cost with patterns off (`tests/abbench.js`).
 
 ### Fixed
@@ -15,6 +15,7 @@
 - A mouse capture granted just after the game paused (e.g. Esc right after closing the Training panel) kept the mouse captured on the pause menu, so clicks such as **Resume** went nowhere; the capture is now released immediately. Resuming also discards presses made in the menus, so a stale Esc/P can't re-pause the run. (Root cause of the intermittent `input.js`/`ui.js` CI failures.)
 - Browsers refuse a mouse re-capture for about a second after the player leaves it with Esc; the game treated that like a page that blocks capture (permanent free-look plus the "This page blocks mouse capture" warning). A refusal now only counts as a block if capture has never worked in the session; otherwise the next click simply captures again.
 - **Tab could not close the Training options panel** (it closed and reopened on the next frame; Esc closed it and opened the pause menu). Pre-existing since v1.1.0. Closing the panel now discards that frame's key presses.
+- Ranged curses (Spitters, Hexers) backed away from a target they could not see when it was inside their minimum range, so one behind a wall could jitter there indefinitely and stall a Survival wave. They now only back off with line of sight, and otherwise reposition to regain it.
 - Notices had no width limit and could cover the Settings **Back** button during a run; they are now at most 420 px wide, and sit bottom-right while a pause/results menu is open.
 
 ### Performance
@@ -22,6 +23,7 @@
 - Domain barrier walls no longer rebuild a texture-cache key string for every screen column on every frame.
 
 ### Tests
+- `tests/soak.js`: when nothing is in sight the autopilot now walks a grid path to the nearest enemy, as a player would (a straggler out of sight used to stall the run). `tests/touch.js` reports what covers the Training button if the tap fails.
 - New `tests/gamepad.js` (28 checks, mocked `navigator.getGamepads`) in run-all, both workflows and the cross-browser job.
 - New `tests/a11y.js` (10 checks) in run-all, both workflows and the cross-browser job.
 - New cross-browser CI job: smoke, save, settings, combat, ui and fixes on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).

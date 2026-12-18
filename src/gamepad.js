@@ -8,10 +8,12 @@ const DEFAULT_PAD = {
 };
 const PAD_ACTIONS = ['primary', 'secondary', 'q', 'e', 'r', 'domain', 'guard', 'dash', 'dodge', 'interact', 'panel', 'pause'];
 const Pad = {
-  active: false, lastUse: -1e9, prev: [], idx: -1, rebinding: null, navT: 0, navDir: '', connected: 0,
+  active: false, lastUse: -1e9, prev: [], idx: -1, rebinding: null, navT: 0, navDir: '', connected: 0, seen: false, unloading: false,
   dead: 0.18,
   init() {
-    window.addEventListener('gamepadconnected', e => { this.connected++; if (typeof UI !== 'undefined' && UI.toastNow) UI.toastNow('Controller connected: ' + ((e.gamepad && e.gamepad.id) || 'gamepad').split('(')[0].trim().slice(0, 40), '#9cf'); });
+    // browsers only expose a controller after it sends input (gamepadconnected), so polling starts then: keyboard and touch players never touch the API
+    window.addEventListener('pagehide', () => { this.unloading = true; }); window.addEventListener('pageshow', () => { this.unloading = false; });
+    window.addEventListener('gamepadconnected', e => { this.connected++; this.seen = true; if (typeof UI !== 'undefined' && UI.toastNow) UI.toastNow('Controller connected: ' + ((e.gamepad && e.gamepad.id) || 'gamepad').split('(')[0].trim().slice(0, 40), '#9cf'); });
     window.addEventListener('gamepaddisconnected', () => { this.connected = Math.max(0, this.connected - 1); this.release(); if (Game.active && !Game.paused && !Game.over && !Game.uiOpen && this.active) Game.pause(true); });
     // keyboard or real mouse movement hands control back to keyboard & mouse
     window.addEventListener('keydown', e => { if (this.active && !e.repeat && !e.dbPad) this.active = false; }, true);
@@ -19,6 +21,7 @@ const Pad = {
   },
   binds(a) { const b = Settings.s.padKeys && Settings.s.padKeys[a]; return Array.isArray(b) ? b : (DEFAULT_PAD[a] || []); }, // [] = unbound by the player
   get() {
+    if (!this.seen || this.unloading) return null; // (Firefox throws InvalidStateError from getGamepads() while a page unloads)
     let list; try { list = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return null; }
     if (!list) return null;
     if (this.idx >= 0 && list[this.idx] && list[this.idx].connected) return list[this.idx];

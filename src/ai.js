@@ -104,7 +104,7 @@ const AI = {
       face(); const [kmin, kmax] = E.keep;
       if (B === 'summoner') { a.cd.spawn = (a.cd.spawn || E.spawnCd * 0.5) - dt; if (a.cd.spawn <= 0 && los && d < 14) { const mine = G.actors.filter(s => !s.dead && s.spawner === a).length; if (mine < E.maxSpawn) { for (let i = 0; i < 2; i++) { const s = addActor(makeCurse(E.spawn, a.x + rand(-0.5, 0.5), a.y + rand(-0.5, 0.5), a.team, { alert: true })); s.spawner = a; s.score = 10; } a.anim = 'cast'; a.animT = 0.5; Audio.play('summon', 1.2, 0.6, a.x, a.y); } a.cd.spawn = E.spawnCd; } }
       if (B === 'hexer') { a.cd.blink = (a.cd.blink || 0) - dt; if (a.cd.blink <= 0 && (d < 3 || a.flash > 0)) { BossLib.blinkAway(a, t, rand(5, 8)); a.cd.blink = 5; Audio.play('swap', 1.5, 0.5, a.x, a.y); return; } }
-      if (d < kmin) AI.away(a, t);
+      if (d < kmin && los) AI.away(a, t); // (backing off without line of sight made ranged curses jitter forever behind a wall at the edge of their range)
       else if (d > kmax || !los) AI.steer(a, t.x, t.y, t);
       else AI.strafe(a, t, ai.strafe, 0.8);
       if (chance(0.01)) ai.strafe *= -1;

@@ -13,7 +13,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await pg.addInitScript(() => {
     const pad = { id: 'Test Controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), timestamp: 0 };
     window.__pad = pad; window.__padOn = false;
-    Object.defineProperty(navigator, 'getGamepads', { value: () => (window.__padOn ? [pad, null, null, null] : [null, null, null, null]), configurable: true });
+    window.__calls = 0; Object.defineProperty(navigator, 'getGamepads', { value: () => (window.__calls++, window.__padOn ? [pad, null, null, null] : [null, null, null, null]), configurable: true });
     window.__press = (i, v = true) => { pad.buttons[i] = { pressed: v, value: v ? 1 : 0 }; pad.timestamp++; };
   });
   await pg.goto(url); await ready(pg);
@@ -23,6 +23,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
   // ---- nothing happens until a controller is used ----
   check('no controller: Pad inactive, keyboard/mouse labels', await pg.evaluate(() => !Pad.active && actLabel('domain') === 'F'));
+  check('the Gamepad API is not polled before a controller connects', await pg.evaluate(() => window.__calls === 0), await pg.evaluate(() => window.__calls));
   await pg.evaluate(() => { window.__padOn = true; window.dispatchEvent(new Event('gamepadconnected')); });
 
   // ---- menus: D-pad moves focus, A selects, B goes back ----

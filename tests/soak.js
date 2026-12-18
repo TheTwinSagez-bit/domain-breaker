@@ -11,12 +11,19 @@ const MIN = +process.argv[2] || 10, PRESET = process.argv[3] || 'low';
   for (let m = 0; m < MIN; m++) {
     const row = await pg.evaluate(minute => {
       const G = Game, p = G.player; let ms = 0, worst = 0;
+      // BFS over open cells (doors count as open) from the player to the nearest live enemy; returns the heading to the next cell
+      const huntDir = p => { const m = G.map, W = m.w, tgt = new Set(); for (const a of G.actors) if (!a.dead && a.team !== 0 && a.team !== -1 && (a.kind === 'curse' || a.kind === 'sorc')) tgt.add((a.y | 0) * W + (a.x | 0)); if (!tgt.size) return null;
+        const s0 = (p.y | 0) * W + (p.x | 0), prev = new Int32Array(W * m.h).fill(-1), q = [s0]; prev[s0] = s0; let end = -1;
+        for (let h = 0; h < q.length && end < 0; h++) { const c = q[h]; if (tgt.has(c)) { end = c; break; } const x = c % W, y = (c / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (y + dy) * W + x + dx; if (prev[n] < 0 && (m.cells[n] === 0 || m.doors.has(n))) { prev[n] = c; q.push(n); } } }
+        if (end < 0) return null; let c = end; while (prev[c] !== s0 && prev[c] !== c) c = prev[c]; return angTo(p.x, p.y, (c % W) + 0.5, ((c / W) | 0) + 0.5); };
       for (let i = 0; i < 3600; i++) {
         p.hp = p.maxHp; p.dead = false; G.paused = false; // immortal autopilot; headless focus/pointer-lock events must not pause the stepped run
         if (G.uiOpen) { const c = document.querySelector('.overlay .card'); if (c) c.click(); }
         const t = nearestEnemyOfTeam(0, p.x, p.y, 40, p);
         if (t) { p.a = angTo(p.x, p.y, t.x, t.y); if (dist(p.x, p.y, t.x, t.y) > 1.6) Input.down.add('KeyW'); else Input.down.delete('KeyW'); Input.down.add('Mouse0'); if (i % 90 === 0) { Input.pressed.add('KeyQ'); Input.pressed.add('KeyE'); } if (i % 600 === 0) { p.en = p.maxEn; p.adren = 100; Input.pressed.add('KeyF'); } }
-        else { Input.down.delete('KeyW'); Input.down.delete('Mouse0'); }
+        else { // nothing in sight: walk toward the nearest live enemy along a grid path (like a player hunting the last straggler)
+          Input.down.delete('Mouse0'); if (i % 20 === 0) window.__hunt = huntDir(p); if (window.__hunt !== null) { p.a = window.__hunt; Input.down.add('KeyW'); } else Input.down.delete('KeyW');
+        }
         const t0 = performance.now(); Main.update(1 / 60); Render.frame(p, 1 / 60); HUD.draw(1 / 60); const d = performance.now() - t0; ms += d; if (d > worst) worst = d;
         Input.endFrame(); if (G.over) break;
       }
