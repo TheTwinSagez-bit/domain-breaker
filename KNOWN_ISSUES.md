@@ -13,7 +13,7 @@ Confirmed by reading the code or from test/CI logs. **None are fixed in v1.2.0**
 | Chapter 2 difficulty after the fix | Simulation shows the Shellback can now be flanked; whether the chapter *feels* fair needs a human. | Medium |
 
 ## Bugs (confirmed)
-B1–B7 are **fixed on the development branch** (v1.3.0, not yet deployed; regression tests in `tests/fixes.js`). They remain in production v1.2.0 until the next release.
+B1–B8 are **fixed on the development branch** (v1.3.0, not yet deployed; regression tests in `tests/fixes.js`). They remain in production v1.2.0 until the next release.
 
 | # | Issue | Where | Severity |
 |---|---|---|---|
@@ -24,6 +24,7 @@ B1–B7 are **fixed on the development branch** (v1.3.0, not yet deployed; regre
 | B5 | Input buffering covers secondary/Q/E/R only; dash, dodge and domain presses made a moment too early are dropped. | `controlPlayer` in `src/main.js` | Low |
 | B6 | On a first visit, only low-spec devices got a preset: every other machine was left on Medium values with *no* preset selected (and fast machines never got High), because the rest of the preset guess had been commented out by an editing slip in v1.2.0 M5. Found on the dev branch. Players can still pick a preset in Settings. | `Main.guessPreset` in `src/main.js` | Low |
 | B7 | Settings → click a key to rebind it, then leave Settings with the mouse (Back, or start a run) without pressing a key: the rebind stayed armed. The next key pressed, even mid-run, was silently bound to that action, and redrawing the closed Settings screen threw an error that could leave the menu blank. Found by the new monkey test. | `UI.settings` / `UI.show` in `src/ui.js` | Medium |
+| B8 | **Endless Survival can freeze for good:** pressing Esc (or the touch ‖ button) while the *Wave cleared, choose an upgrade* picker is open opens the pause menu, which removes the picker; after **Resume** nothing moves and nothing can be clicked (the run waits for a pick that is no longer on screen). Esc → Quit to Menu still gets out, losing the run. Found by the monkey test. | `Game.pause` in `src/world.js` (pause allowed over an in-game overlay) | **High** |
 
 ## Limitations
 - **No gamepad support** in production v1.2.0 (added on the development branch for v1.3.0; still needs a test on a real Xbox/PlayStation controller).

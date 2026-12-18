@@ -32,7 +32,8 @@ const Game = {
   player: null, time: 0, mode: null, diff: DIFFICULTY.normal, score: 0, kills: 0, shake: 0, flash: 0, flashCol: '#f00', hitstop: 0, nextId: 1,
   grid: null, msgs: [], banner: null, run: null, keys: {}, flow: null, flowT: 0, training: {}, objective: '', bossBar: null, slowmo: 1,
   gate: null, boss: null, dtStep: 0, // declared here so Game keeps one shape (properties added later deoptimise every hot function that reads Game)
-  pause(v) { if (this.over) return; this.paused = v; if (v) { Input.unlock(); UI.showPause(); } else { Input.endFrame(); UI.hidePause(); Input.lock(); } }, // resume: presses made in the menus (Esc, P) must not leak into the run and re-pause it
+  // no pause over an in-game overlay (upgrade picker, Training panel): the pause menu replaced it and Resume left the run frozen
+  pause(v) { if (this.over || (v && this.uiOpen)) return; this.paused = v; if (v) { Input.unlock(); UI.showPause(); } else { Input.endFrame(); UI.hidePause(); Input.lock(); } }, // resume: presses made in the menus (Esc, P) must not leak into the run and re-pause it
   msg(text, col = '#fff', t = 2.2) { this.msgs.push({ text, col, t, max: t }); if (this.msgs.length > 5) this.msgs.shift(); },
 };
 let PARTPOOL = [];

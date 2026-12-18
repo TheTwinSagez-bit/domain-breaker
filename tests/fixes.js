@@ -156,6 +156,14 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyK', key: 'k' }));
     return { armed, after: Input.rebinding, keysUnchanged: JSON.stringify(Settings.s.keys) === before, newErrors: Main.errors.length - errs, ui: document.querySelector('#ui').className }; });
   check('leaving Settings cancels a pending key rebind (no stray binding, no error)', kr.armed && kr.after === null && kr.keysUnchanged && kr.newErrors === 0, kr);
+  // B8: Esc during the Survival upgrade picker opened the pause menu over it, which removed the picker; Resume then left the run
+  // frozen for good (uiOpen with nothing on screen). Pausing is refused while an in-game overlay is open.
+  await pg.evaluate(() => { Main.loop = () => { }; Modes.start(SurvivalMode(), 'jojo', {}); Game.uiOpen = false; UI.upgradePick(Game.mode); });
+  await pg.keyboard.press('Escape'); await pg.evaluate(() => { for (let i = 0; i < 3; i++) { Main.frame(1 / 60); Input.endFrame(); } });
+  const b8 = await pg.evaluate(() => ({ paused: Game.paused, picker: !!document.querySelector('.overlay .card') }));
+  if (b8.picker) await pg.locator('.overlay .card').first().click(); await pg.evaluate(() => { for (let i = 0; i < 3; i++) { Main.frame(1 / 60); Input.endFrame(); } });
+  const b8b = await pg.evaluate(() => ({ uiOpen: Game.uiOpen, paused: Game.paused, overlay: !!document.querySelector('.overlay') }));
+  check('B8 Esc does not pause over the upgrade picker, and picking resumes the run', !b8.paused && b8.picker && !b8b.uiOpen && !b8b.paused && !b8b.overlay, { b8, b8b });
   // first-visit preset guess (regression since v1.2.0: only 'low' could be returned; other machines got undefined)
   const gp = await pg.evaluate(() => { const set = (c, m) => { Object.defineProperty(navigator, 'hardwareConcurrency', { value: c, configurable: true }); Object.defineProperty(navigator, 'deviceMemory', { value: m, configurable: true }); return Main.guessPreset(); };
     const coarse = Touch.coarse(); const o = { big: set(8, 8), mid: set(4, 4), small: set(2, 8), coarse };

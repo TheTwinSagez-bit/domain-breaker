@@ -107,6 +107,7 @@ Test on at least **one Android phone (Chrome)**, **one iPhone (Safari)** and **o
 - [ ] Training: **Tab** opens and closes the options panel (it used to reopen instantly); Esc closes it without opening the pause menu.
 - [ ] Press Esc right after closing the Training panel or right after resuming: the pause menu's buttons are clickable straight away (the mouse is not stuck captured).
 - [ ] Esc, then Resume quickly: no "This page blocks mouse capture" warning; the next click captures the mouse again.
+- [ ] Endless Survival: when *Wave cleared, choose an upgrade* appears, press **Esc** (touch: tap ‖): the picker stays, nothing pauses; pick an upgrade and the next wave starts.
 - [ ] Settings → Controls: click a key to rebind it, then press **Back** with the mouse without pressing a key; start a run and press W: you walk normally (no action was rebound) and the menus still work afterwards.
 - [ ] First visit on a fresh browser profile (or after *Reset all settings*): a fast desktop starts on **High**, an ordinary laptop on **Medium**, a Chromebook / phone on **Low**; one preset button is highlighted in Settings.
 - [ ] First domain expansion of a session: note any visible hitch on a Chromebook (Low preset) — the v1.3 performance work targets it.

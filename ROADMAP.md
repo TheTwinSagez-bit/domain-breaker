@@ -55,7 +55,7 @@ Theme: **verify, harden and polish what exists** (driven by the v1.2.0 acceptanc
 | # | Status |
 |---|---|
 | 1 Acceptance triage | ⬜ waiting for human test results (ACCEPTANCE_TESTING.md, now with a v1.3 section) |
-| 2 Fix confirmed bugs | ✅ B1–B7 fixed with regression tests (B6, B7 found on the branch: preset guess, armed key rebind); a seeded monkey test (desktop + touch) now hunts for more; also fixed: mouse stuck captured on the pause menu, Tab not closing the Training panel, false "page blocks mouse capture" after Esc, ranged curses jittering behind walls, notices covering the Settings Back button |
+| 2 Fix confirmed bugs | ✅ B1–B8 fixed with regression tests (B6–B8 found on the branch: preset guess, armed key rebind, Survival freeze after Esc on the upgrade picker); a seeded monkey test (desktop + touch) now hunts for more; also fixed: mouse stuck captured on the pause menu, Tab not closing the Training panel, false "page blocks mouse capture" after Esc, ranged curses jittering behind walls, notices covering the Settings Back button |
 | 3 CI maintenance | ✅ checkout/setup-node v5 (Node 24); automatic release tag on version-bump deploys (`tag-release` job, runs on the next release); 🟡 Pages actions re-checked at next deploy |
 | 4 Low-end performance | 🟡 stable object shapes (fewer V8 deopts), per-column domain-wall allocation removed, shape guard in the soak, first-domain stall roughly halved (run-start warm-up), sound voice cap. Real-device FPS still needed; Brood cap still needs decision (c) |
 | 5 Gamepad | 🟡 implemented and tested with a mocked controller (`tests/gamepad.js`); needs a real-controller test |
