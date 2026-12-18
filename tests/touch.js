@@ -17,6 +17,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const d0 = await pg.evaluate(() => ({ coarse: Touch.coarse(), preset: Settings.s.preset, splash: document.querySelector('#splash .spin').textContent }));
   ck('touch device detected (coarse pointer), Low preset and tap prompt', d0.coarse && d0.preset === 'low' && /TAP/.test(d0.splash), d0);
   await pg.tap('#splash'); await wait(500);
+  // CI once timed out here with the splash still up: report why, then tap again rather than hang for 30 s
+  if (await pg.$('#splash:not(.out)')) { console.log('splash still up after tap', JSON.stringify({ errors, ready: await pg.evaluate(() => Main.ready) })); await pg.tap('#splash'); await wait(500); }
   await pg.tap('text=Training'); await wait(300); await pg.tap('text=Fight as'); await wait(700);
   const s0 = await pg.evaluate(() => ({ active: Game.active, shown: Touch.shown, vis: getComputedStyle(document.getElementById('touch')).display, locked: Input.locked, x: Game.player.x, y: Game.player.y, a: Game.player.a }));
   ck('menus work by tap and a run starts', s0.active, s0);

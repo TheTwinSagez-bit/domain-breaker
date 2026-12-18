@@ -34,14 +34,15 @@ const UI = {
       Input.embedded ? this.standaloneBox() : '');
     const go = e => {
       if (e && e.type === 'keydown' && (e.ctrlKey || e.metaKey || e.altKey)) return;
-      window.removeEventListener('keydown', go, true); sp.removeEventListener('pointerdown', go);
+      window.removeEventListener('keydown', go, true); sp.removeEventListener('pointerdown', onDown);
       Audio.init(); Audio.resume(); try { window.focus(); } catch (er) { } Music.play('menu');
       sp.classList.add('out'); document.body.classList.remove('presplash'); setTimeout(() => sp.remove(), 400);
       if (Store.corrupt) this.notice('corrupt', 'Your saved progress could not be read, so a fresh profile was started. The unreadable data was kept in this browser (storage key "' + Store.corrupt + '") for recovery.', '#fb4', 15);
       if (!Store.ok) this.notice('storage', 'Saving is blocked on this page — progress lasts this session only. Use "Open full game ↗" to keep progress.', '#fb4', 12);
       if (e) { e.preventDefault(); e.stopPropagation(); }
     };
-    sp.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('.standalone, .standalone-link')) return; go(e); }); window.addEventListener('keydown', go, true);
+    const onDown = e => { if (e.target.closest && e.target.closest('.standalone, .standalone-link')) return; go(e); };
+    sp.addEventListener('pointerdown', onDown); window.addEventListener('keydown', go, true);
     document.body.classList.add('presplash'); document.body.append(sp);
   },
   fullscreen() {
