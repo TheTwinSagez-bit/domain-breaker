@@ -93,6 +93,20 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   check('reset restores the default layout', await pg.evaluate(() => Pad.binds('dash')[0] === 0 && Pad.binds('domain')[0] === 3));
   check('junk saved bindings are sanitised', await pg.evaluate(() => { const r = Settings.sanitizePad({ dash: [99, 'x', 2], bogus: [1], q: 'RB' }); return JSON.stringify(r) === JSON.stringify({ dash: [2] }); }));
 
+  // ---- review fixes: a held MENU must not resume the game it just paused; leaving Settings cancels a pending rebind ----
+  await pg.click('#splash').catch(() => { }); await wait(300);
+  const held = await pg.evaluate(() => { window.__padOn = true; window.dispatchEvent(new Event('gamepadconnected')); Main.loop = () => { };
+    Modes.start(TrainingMode(), 'jojo', {}); Game.uiOpen = false; Game.paused = false; Pad.active = true; Pad.prev = [];
+    const pad = window.__pad; pad.axes[1] = -1; window.__press(9, true); // walking forward, MENU pressed
+    Pad.update(1 / 60); const o = { pausedAfterPress: Game.paused };
+    for (let i = 0; i < 5; i++) Pad.update(1 / 60); o.stillPausedWhileHeld = Game.paused;
+    window.__press(9, false); pad.axes[1] = 0; Pad.update(1 / 60); o.stillPausedAfterRelease = Game.paused;
+    window.__press(9, true); Pad.update(1 / 60); window.__press(9, false); Pad.update(1 / 60); o.resumedOnSecondPress = !Game.paused; return o; });
+  check('holding MENU (while moving) pauses once and does not resume on the next frame', held.pausedAfterPress && held.stillPausedWhileHeld && held.stillPausedAfterRelease && held.resumedOnSecondPress, held);
+  const rbc = await pg.evaluate(() => { Game.over = true; Game.active = false; UI.home(); UI.settings(); const btn = [...document.querySelectorAll('.padkeys button')][0]; btn.click();
+    const armed = !!Pad.rebinding; UI.back(); return { armed, afterBack: Pad.rebinding }; });
+  check('leaving Settings cancels a pending controller rebind', rbc.armed && rbc.afterBack === null, rbc);
+
   // ---- the keyboard takes over again ----
   await pg.click('#splash').catch(() => { });
   await pg.evaluate(() => { window.__padOn = true; Pad.active = true; }); await pg.keyboard.press('KeyW');

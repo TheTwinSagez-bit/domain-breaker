@@ -143,6 +143,11 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
     const pr = spawnProj({ x: cx - D.r - 1, y: cy, vx: 8, vy: 0, dmg: 25, life: 3, owner: p }); const keys0 = Object.keys(pr).length;
     for (let i = 0; i < 40 && Game.projs.includes(pr); i++) updateProjectiles(1 / 60);
     return { removed: !Game.projs.includes(pr), hpDrop: hp0 - D.barrierHp, stoppedAt: +(cx - pr.x).toFixed(2), r: D.r, addedKeys: Object.keys(pr).length - keys0 }; });
+  // presses buffered just before a stun are dropped, not fired seconds later when the stun ends
+  const stun = await pg.evaluate(() => { Main.loop = () => { }; Modes.start(TrainingMode(), 'jojo', {}); Game.uiOpen = false; const p = Game.player;
+    p.en = p.maxEn; p.adren = 100; p.cd = {}; p.dbuf = 0.35; p.ibuf = { slot: 'q', t: 0.3 }; p.mbuf = { act: 'dash', t: 0.2 }; addStatus(p, 'stun', 1.5);
+    for (let i = 0; i < 150; i++) { Game.paused = false; Main.update(1 / 60); } return { stunEnded: !p.st.stun, dbuf: p.dbuf, ibuf: p.ibuf, mbuf: p.mbuf, domains: Game.domains.length, casting: !!p.casting, domainCasting: !!Game.domainCasting }; });
+  check('a stun drops buffered domain / technique / dash presses', stun.stunEnded && stun.dbuf === 0 && stun.ibuf === null && stun.mbuf === null && stun.domains === 0 && !stun.domainCasting, stun);
   // first-visit preset guess (regression since v1.2.0: only 'low' could be returned; other machines got undefined)
   const gp = await pg.evaluate(() => { const set = (c, m) => { Object.defineProperty(navigator, 'hardwareConcurrency', { value: c, configurable: true }); Object.defineProperty(navigator, 'deviceMemory', { value: m, configurable: true }); return Main.guessPreset(); };
     const coarse = Touch.coarse(); const o = { big: set(8, 8), mid: set(4, 4), small: set(2, 8), coarse };

@@ -68,7 +68,7 @@ const UI = {
     const h = document.getElementById('clickhint'); if (h) h.textContent = 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause';
   },
   // ------------------------------------------------------------------ helpers
-  show(build, push = true) { if (push) this.stack.push(build); else this.stack[this.stack.length - 1] = build; this.root.innerHTML = ''; this.root.className = 'menu'; const s = build(); this.root.append(s); this.root.scrollTop = 0; },
+  show(build, push = true) { Pad.rebinding = null; /* leaving or redrawing a screen cancels a pending controller rebind */ if (push) this.stack.push(build); else this.stack[this.stack.length - 1] = build; this.root.innerHTML = ''; this.root.className = 'menu'; const s = build(); this.root.append(s); this.root.scrollTop = 0; },
   back() { if (this.stack.length > 1) { this.stack.pop(); this.show(this.stack[this.stack.length - 1], false); } else this.title(); },
   home() { this.stack = []; this.title(); },
   btn(label, fn, cls = '', attrs = {}) { const b = el('button', Object.assign({ class: 'btn ' + cls }, attrs), label); b.onclick = fn; return b; },
@@ -247,7 +247,7 @@ const UI = {
   startDuel(id, opp, diff) { Modes.start(DuelMode(opp, diff), id, { diff: 'normal' }); },
   // ------------------------------------------------------------------ in-game transitions
   enterGame() {
-    Game.demo = false; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame';
+    Game.demo = false; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame'; Pad.rebinding = null;
     this.root.append(el('div', { class: 'clickhint', id: 'clickhint' }, Touch.active() ? 'Left thumb: move  ·  drag on the right: look  ·  II pauses' : Pad.active ? 'Left stick: move  ·  right stick: look  ·  MENU pauses' : Input.freeLook ? 'Move the mouse to look (screen edges keep turning) · ←/→ also turn · ESC to pause' : 'Click to capture the mouse  ·  ESC to pause'));
     Input.lock();
   },
@@ -266,7 +266,7 @@ const UI = {
       el('h3', {}, 'Moveset — ' + p.kit.name), moves)];
     this.show(this.stack[0], false);
   },
-  hidePause() { this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame'; },
+  hidePause() { Pad.rebinding = null; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame'; },
   results(r) {
     Input.unlock(); this.root.className = 'menu dim'; this.stack = [];
     const p = Game.player;

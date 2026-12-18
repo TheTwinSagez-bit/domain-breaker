@@ -14,7 +14,7 @@ const Pad = {
     // browsers only expose a controller after it sends input (gamepadconnected), so polling starts then: keyboard and touch players never touch the API
     window.addEventListener('pagehide', () => { this.unloading = true; }); window.addEventListener('pageshow', () => { this.unloading = false; });
     window.addEventListener('gamepadconnected', e => { this.connected++; this.seen = true; if (typeof UI !== 'undefined' && UI.toastNow) UI.toastNow('Controller connected: ' + ((e.gamepad && e.gamepad.id) || 'gamepad').split('(')[0].trim().slice(0, 40), '#9cf'); });
-    window.addEventListener('gamepaddisconnected', () => { this.connected = Math.max(0, this.connected - 1); this.release(); if (Game.active && !Game.paused && !Game.over && !Game.uiOpen && this.active) Game.pause(true); });
+    window.addEventListener('gamepaddisconnected', () => { this.connected = Math.max(0, this.connected - 1); this.release(); this.prev = []; if (Game.active && !Game.paused && !Game.over && !Game.uiOpen && this.active) Game.pause(true); });
     // keyboard or real mouse movement hands control back to keyboard & mouse
     window.addEventListener('keydown', e => { if (this.active && !e.repeat && !e.dbPad) this.active = false; }, true);
     window.addEventListener('mousemove', e => { if (this.active && (Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0)) > 2) this.active = false; });
@@ -30,11 +30,11 @@ const Pad = {
   },
   release() { // let go of everything the pad was holding
     for (const a of PAD_ACTIONS) if (Input.vdown.has('pad:' + a)) { Input.vdown.delete('pad:' + a); Input.vdown.delete(a); Input.vreleased.add(a); }
-    Input.pmove.f = 0; Input.pmove.s = 0; this.prev = [];
+    Input.pmove.f = 0; Input.pmove.s = 0; // button edge state (prev) is kept: a button still held after pausing must not count as a new press
   },
   stick(x, y) { const m = Math.hypot(x, y); if (m < this.dead) return [0, 0]; const k = Math.min(1, (m - this.dead) / (1 - this.dead)) / m; return [x * k, y * k]; },
   update(dt) {
-    const gp = this.get(); if (!gp) { if (this.prev.length) this.release(); return; }
+    const gp = this.get(); if (!gp) { if (this.prev.length) { this.release(); this.prev = []; } return; }
     const btn = gp.buttons.map(b => !!b && (b.pressed || b.value > 0.5));
     const pressed = i => btn[i] && !this.prev[i];
     const axes = gp.axes || [];

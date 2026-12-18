@@ -121,7 +121,7 @@ const Main = {
     // head bob
     const moving = L > 0 && !stunned; p.bobT += dt * (moving ? 8 * p.mods.spd : 0); p.bobAmp = lerp(p.bobAmp, moving ? 1 : 0, Math.min(1, dt * 8));
     if (moving && Math.floor(p.bobT / Math.PI) !== Math.floor((p.bobT - dt * 8 * p.mods.spd) / Math.PI)) Audio.play('step', rand(0.9, 1.1), 0.18);
-    if (stunned) { p.guard.on = false; p.focus = false; p.mbuf = null; return; }
+    if (stunned) { p.guard.on = false; p.focus = false; p.mbuf = null; p.ibuf = null; p.dbuf = 0; return; } // a stun drops buffered presses: they must not fire seconds later when it ends
     // dash / dodge (v1.3 B5: a press made during a dash/dodge, or just before dodge is ready, is buffered briefly)
     const inDir = L > 0 ? Math.atan2(my, mx) : null;
     const canDash = () => p.dashCharges > 0 && !isRooted(p) && !p.st.soulbound && p.dashT <= 0;

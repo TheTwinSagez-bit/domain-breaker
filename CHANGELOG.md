@@ -7,6 +7,8 @@
 - **Accessibility** section in Settings: **Screen flashes** (0–100%; full-screen flashes from domains, clashes, parries, hits), **HUD text size** (80–150%; messages, objective, banner subtitles, damage-source readout), **Hazard floor patterns** (lava stripes, toxic dots, live-rail bars, thorn cross-hatch, so hazards don't rely on colour alone), and a **Reduce flashing & motion** button (flashes 20%, damage effects 30%, shake/head bob/hit-stop off). All persist and are sanitised on load. No measurable render cost with patterns off (`tests/abbench.js`).
 
 ### Fixed
+- Controller (branch-only): holding MENU for more than a frame while moving could pause and immediately resume; a pending controller rebind survived leaving Settings and captured the next in-game button. Both fixed with tests.
+- Presses buffered just before being stunned (techniques since v1.2.0; domain and dash/dodge buffers added on the branch) fired when the stun ended, seconds later. A stun now drops them. Test in `tests/fixes.js`.
 - **B6:** the first-visit graphics preset guess only ever returned Low (the High / Medium branches had been commented out by mistake in v1.2.0), so other machines started on Medium values with no preset selected. `Settings.applyPreset` now ignores unknown names. Test in `tests/fixes.js`.
 - The Training hint in the corner showed the keyboard key while using a controller; it now shows the controller button.
 - Closed-domain barriers recorded which side each projectile started on as a new property named after the domain (`d17`, `d18`, …) on the projectile itself, so every domain gave projectiles a new hidden class; this is now kept in a per-domain `WeakMap`. Regression test: a barrier stops a projectile from outside and takes its damage.
