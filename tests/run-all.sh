@@ -12,6 +12,7 @@ node tests/settings.js
 node tests/combat.js
 node tests/ui.js
 node tests/touch.js
+node tests/touch-engines.js
 node tests/qa.js
 node tests/fixes.js
 node tests/a11y.js
