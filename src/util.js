@@ -1,9 +1,11 @@
 'use strict';
 // ===== Domain Breaker :: util.js — math, RNG, storage helpers =====
 const VERSION = '1.2.0';
-const CANONICAL_URL = 'https://thetwinsagez-bit.github.io/domain-breaker/'; // public standalone page (GitHub Pages)
 // Build stamp (tools/build.js prepends BUILD_INFO to the bundle; dev.html has none)
 const BUILD = (typeof BUILD_INFO !== 'undefined') ? BUILD_INFO : { commit: 'dev', date: '' };
+// Public standalone page ("Open full game" inside sandboxed embeds). A build inside GitHub Actions stamps the Pages
+// address of the repository it runs in, so a fork or a renamed repository links to its own copy; local builds use this default.
+const CANONICAL_URL = BUILD.pages || 'https://thetwinsagez-bit.github.io/domain-breaker/';
 // Single source of truth for the page shell: used by tools/build.js AND the in-game Download button,
 // so the downloaded copy is byte-identical to the hosted one.
 const PAGE = {

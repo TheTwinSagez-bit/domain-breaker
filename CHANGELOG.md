@@ -37,6 +37,9 @@
 - Domain barrier walls no longer rebuild a texture-cache key string for every screen column on every frame.
 - **Cheaper sprites in crowds:** each sprite column now skips its transparent rows (opaque spans cached per texture) and the tint/fog maths is folded out of the per-pixel loop. Render time with 40 curses in view (headless, median): Low 1.80 → 1.65 ms, Medium 4.6 → 3.1 ms, High 9.1 → 7.4 ms. A few edge pixels per frame may pick the neighbouring texel row (rounding), nothing visible.
 
+### Deployment
+- The "Open full game" address used inside sandboxed embeds is now taken from the repository the deploy runs in (`GITHUB_REPOSITORY` → `https://<owner>.github.io/<repo>/`, stamped into `BUILD_INFO.pages`), so a fork or a renamed repository links to its own copy. Local builds keep the hard-coded default.
+
 ### Tests
 - `tools/build.js` refuses source lines whose `//` comment contains code (catches the editing slip behind B6 and two branch-only regressions).
 - New `tests/compat.js`: save compatibility with the previous release both ways (rollback safety), against the new `releases/DomainBreaker-v1.2.0.html` snapshot.

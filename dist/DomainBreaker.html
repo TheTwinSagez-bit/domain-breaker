@@ -158,15 +158,17 @@ body.touchgame .clickhint { bottom: auto; top: 58px; }
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"93f72b0","date":"2026-12-18"};
+const BUILD_INFO = {"commit":"d17ba80","date":"2026-12-18"};
 
 // ---- util.js ----
 'use strict';
 // ===== Domain Breaker :: util.js — math, RNG, storage helpers =====
 const VERSION = '1.2.0';
-const CANONICAL_URL = 'https://thetwinsagez-bit.github.io/domain-breaker/'; // public standalone page (GitHub Pages)
 // Build stamp (tools/build.js prepends BUILD_INFO to the bundle; dev.html has none)
 const BUILD = (typeof BUILD_INFO !== 'undefined') ? BUILD_INFO : { commit: 'dev', date: '' };
+// Public standalone page ("Open full game" inside sandboxed embeds). A build inside GitHub Actions stamps the Pages
+// address of the repository it runs in, so a fork or a renamed repository links to its own copy; local builds use this default.
+const CANONICAL_URL = BUILD.pages || 'https://thetwinsagez-bit.github.io/domain-breaker/';
 // Single source of truth for the page shell: used by tools/build.js AND the in-game Download button,
 // so the downloaded copy is byte-identical to the hosted one.
 const PAGE = {

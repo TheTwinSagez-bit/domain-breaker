@@ -7,7 +7,10 @@ const ORDER = ['util', 'config', 'audio', 'textures', 'sprites', 'maps', 'world'
 const { execSync } = require('child_process');
 let commit = process.env.GITHUB_SHA || ''; try { if (!commit) commit = execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim(); } catch (e) { commit = 'local'; }
 const date = new Date().toISOString().slice(0, 10);
-let js = '"use strict";\nconst BUILD_INFO = ' + JSON.stringify({ commit: commit.slice(0, 7), date }) + ';\n';
+// GitHub Actions names the repository: its Pages address is https://<owner>.github.io/<repo>/ (the root for <owner>.github.io)
+const pagesUrl = repo => { const m = /^([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)$/.exec(repo || ''); if (!m) return ''; const host = m[1].toLowerCase() + '.github.io'; return 'https://' + host + '/' + (m[2].toLowerCase() === host ? '' : m[2] + '/'); };
+const info = { commit: commit.slice(0, 7), date }; const pages = pagesUrl(process.env.GITHUB_REPOSITORY); if (pages) info.pages = pages;
+let js = '"use strict";\nconst BUILD_INFO = ' + JSON.stringify(info) + ';\n';
 // Code swallowed by a // comment: an inline comment added mid-line silently turns the rest of the line into comment text
 // (three times in v1.2/v1.3; one reached production as KNOWN_ISSUES B6). When the result still parses, only this check
 // notices. It looks for statements inside line comments; rephrase a comment that trips it, or put it on its own line.
