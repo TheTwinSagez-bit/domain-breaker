@@ -1,6 +1,6 @@
 // ===== main.js — boot, game loop, player controller and per-actor simulation =====
 const Main = {
-  fps: 60, frameMs: 16, last: 0, resScale: 1, perfT: 0, goodT: 0, fpsAcc: 0, fpsN: 0, ready: false, seenT: 0, errors: [],
+  fps: 60, frameMs: 16, last: 0, perf: { hist: new Uint32Array(101), n: 0, sum: 0, max: 0, slow: 0 }, resScale: 1, perfT: 0, goodT: 0, fpsAcc: 0, fpsN: 0, ready: false, seenT: 0, errors: [],
   init() {
     // staged boot so the loading screen can paint between generation steps (matters on slow Chromebooks)
     window.addEventListener('error', e => { Main.errors.push(String(e.message)); });
@@ -30,6 +30,18 @@ const Main = {
     else if (this.fps >= cap * 0.95) { this.goodT += 2; if (this.goodT >= 8 && this.resScale < 1) { this.resScale = Math.min(1, +(this.resScale + 0.1).toFixed(2)); this.goodT = 0; } }
     else this.goodT = 0;
   },
+  // run performance record for testers (diagnostics on: summary on the pause and results screens): live play only,
+  // frame intervals in 1 ms bins (the last bin holds 100 ms and longer); gaps over a second (tab switch, debugger) are skipped
+  perfReset() { const P = this.perf; P.hist.fill(0); P.n = 0; P.sum = 0; P.max = 0; P.slow = 0; },
+  perfRecord(ms) {
+    const G = Game; if (!G.active || G.paused || G.uiOpen || document.hidden || !(ms > 0) || ms > 1000) return;
+    const P = this.perf; P.hist[Math.min(100, ms | 0)]++; P.n++; P.sum += ms; if (ms > P.max) P.max = ms; if (ms > 50) P.slow++;
+  },
+  perfSummary() {
+    const P = this.perf; if (P.n < 30) return null;
+    let k = 0, i = 0; const lim = P.n * 0.99; for (; i < 100; i++) { k += P.hist[i]; if (k >= lim) break; }
+    return { frames: P.n, avgFps: 1000 * P.n / P.sum, lowFps: 1000 / (i + 1), maxMs: P.max, slow: P.slow };
+  },
   guessPreset() {
     const cores = navigator.hardwareConcurrency || 4; const mem = navigator.deviceMemory || 4;
     if (/CrOS/.test(navigator.userAgent) || cores <= 2 || mem <= 2 || Touch.coarse()) return 'low'; // Chromebooks, phones and tablets
@@ -39,8 +51,9 @@ const Main = {
     requestAnimationFrame(t => this.loop(t));
     const cap = Settings.s.fpsCap || 60; const minDt = 1000 / cap - 1.5;
     if (now - this.last < minDt) return;
-    let dt = (now - this.last) / 1000; this.last = now;
+    const iv = now - this.last; let dt = iv / 1000; this.last = now;
     if (dt > 0.1) dt = 0.1;
+    this.perfRecord(iv);
     const t0 = performance.now();
     try { this.frame(dt); } catch (e) { console.error(e); this.errors.push(String(e && e.stack || e)); if (this.errors.length > 50) this.errors.shift(); }
     Input.endFrame();

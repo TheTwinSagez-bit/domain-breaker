@@ -5,6 +5,7 @@
 ### Added
 - **Controller support** (`src/gamepad.js`): any standard-mapping gamepad, auto-detected on first use (the Gamepad API is not touched until the browser reports a controller). Sticks move and look (dead zone, analog movement, look speed setting), every action on a button (RT attack, LT secondary, RB/X/R3 specials, Y domain, LB guard, A dash, B dodge, L3/D-pad ↓ interact, MENU pause/resume, VIEW training panel), prompts and HUD show controller button names, no mouse capture while using it, unplugging pauses the run. Menus: D-pad / left stick move a visible focus ring, A selects, B goes back, LB/RB adjust sliders. **Settings → Controller** rebinds every action (a button belongs to one action; Pause can't be left unbound) and persists. Keyboard or mouse use hands control straight back. Needs a human test on a real controller.
 - **Accessibility** section in Settings: **Screen flashes** (0–100%; full-screen flashes from domains, clashes, parries, hits), **HUD text size** (80–150%; messages, objective, banner subtitles, damage-source readout), **Hazard floor patterns** (lava stripes, toxic dots, live-rail bars, thorn cross-hatch, so hazards don't rely on colour alone), and a **Reduce flashing & motion** button (flashes 20%, damage effects 30%, shake/head bob/hit-stop off). All persist and are sanitised on load. No measurable render cost with patterns off (`tests/abbench.js`).
+- **Performance summary for test reports:** with *Show FPS / diagnostics* on, the pause menu and the results screen show the run's average FPS, 1% low, longest frame and number of frames over 50 ms (live play only; pauses and tab switches are left out), with preset, resolution and build. Real-device testers can copy one line instead of watching the counter.
 
 ### Fixed
 - The *pipes* wall texture placed its slime patch with unseeded randomness, so it differed on every load; it is now seeded like every other generated texture (a check in `tests/fixes.js` keeps all generated art identical across loads).
@@ -54,7 +55,7 @@
 - New cross-browser CI job: smoke, save, settings, combat, ui, fixes, a11y, gamepad, audio and touch-engines on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).
 - Deploy workflow: new `tag-release` job creates the `v<VERSION>` tag on the deployed commit when a push to `main` changes `VERSION` (never on docs-only merges, never moves a tag).
 - GitHub Actions moved to `actions/checkout@v5` / `actions/setup-node@v5` (Node 24 runtime).
-- New `tests/fixes.js` (35 checks) in run-all and both workflows.
+- New `tests/fixes.js` (37 checks) in run-all and both workflows.
 
 ## 1.2.0 — 2026-12-14 (production)
 **Released to production 2026-12-14 18:28 UTC**: PR #1, merge commit `0cbde4a`, *Deploy to GitHub Pages* run 49360165568 (all tests and deploy green). Tag `v1.2.0` → `0cbde4a` (to be created by the owner; see DEPLOYMENT.md). Known issues: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

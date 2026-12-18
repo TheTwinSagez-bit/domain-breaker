@@ -158,7 +158,7 @@ body.touchgame .clickhint { bottom: auto; top: 58px; }
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"afbee99","date":"2026-12-18"};
+const BUILD_INFO = {"commit":"d856cb3","date":"2026-12-18"};
 
 // ---- util.js ----
 'use strict';
@@ -4267,7 +4267,7 @@ const Modes = {
     Music.override = null; Music.play(mode.music ? mode.music() : THEMES[m.theme].music);
     UI.enterGame(); Progress.d.stats.runs++;
     AI.updateFlow();
-    primeActorShapes(); Render.warmDomain();
+    primeActorShapes(); Render.warmDomain(); Main.perfReset();
   },
   end(result) {
     const G = Game; if (G.over) return; G.over = true; G.active = false;
@@ -4715,10 +4715,15 @@ const UI = {
     const quitTo = () => confirmBox('Quit this run?', 'Your progress in this run will be lost. Unlocks, achievements and records already earned are kept.', 'Quit to Menu', doQuit);
     const restart = () => { G.paused = false; const m = G.mode; const id = p.kit.id; G.active = false; G.over = true;
       if (m.id === 'campaign') this.startCampaign(m.chapter, id); else if (m.id === 'survival') Modes.start(SurvivalMode(), id, m.opts); else if (m.id === 'bossrush') Modes.start(BossRushMode(m.list), id); else if (m.id === 'duel') Modes.start(DuelMode(m.oppId, m.aiDiff), id, { diff: 'normal' }); else Modes.start(TrainingMode(), id); };
-    this.stack = [() => el('div', { class: 'panel pause' }, el('h2', {}, 'PAUSED'), el('div', { class: 'small' }, (G.mode.id === 'campaign' ? 'Chapter ' + G.mode.chapter + ': ' + G.mode.L.name : G.mode.id.toUpperCase()) + ' · ' + p.kit.name + ' · ' + fmtTime(G.run.time)),
+    this.stack = [() => el('div', { class: 'panel pause' }, el('h2', {}, 'PAUSED'), el('div', { class: 'small' }, (G.mode.id === 'campaign' ? 'Chapter ' + G.mode.chapter + ': ' + G.mode.L.name : G.mode.id.toUpperCase()) + ' · ' + p.kit.name + ' · ' + fmtTime(G.run.time)), this.perfLine(),
       el('div', { class: 'col' }, this.btn('Resume', () => G.pause(false), 'big primary'), this.btn('Restart', () => confirmBox('Restart this run?', 'The current run starts over from the beginning.', 'Restart', restart)), this.btn('Settings', () => this.settings()), this.btn('How to Play', () => this.howTo()), this.btn('Quit to Menu', quitTo), this.hostBar()),
       el('h3', {}, 'Moveset — ' + p.kit.name), moves)];
     this.show(this.stack[0], false);
+  },
+  /* the run's frame-rate summary, shown with diagnostics on (Settings → Show FPS / diagnostics) for test reports */
+  perfLine() {
+    const s = Settings.s.showFps && Main.perfSummary(); if (!s) return '';
+    return el('div', { class: 'small perfline' }, 'Performance: ' + s.avgFps.toFixed(0) + ' FPS average · 1% low ' + s.lowFps.toFixed(0) + ' · longest frame ' + Math.round(s.maxMs) + ' ms · ' + s.slow + ' frames over 50 ms · ' + Settings.s.preset + ' ' + Render.W + 'x' + Render.H + ' · v' + VERSION + ' ' + BUILD.commit);
   },
   hidePause() { Pad.rebinding = null; Input.rebinding = null; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame'; },
   results(r) {
@@ -4727,7 +4732,7 @@ const UI = {
     const row = (k, v) => el('tr', {}, el('td', {}, k), el('td', {}, String(v)));
     this.show(() => el('div', { class: 'panel results ' + (r.survival ? 'scored' : r.win ? 'win' : 'lose') }, el('h2', {}, r.title), el('div', { class: 'small' }, r.sub || ''),
       el('table', { class: 'res' }, row('Score', r.score), row('Time', fmtTime(r.time)), row('Kills', r.kills), row('Damage dealt', Math.round(r.dmg)), row('Max combo', r.maxCombo), row('Rift Flashes', r.rifts), row('Domains expanded', r.domains), row('Clashes won', r.clashes), row('Secrets', r.secrets), row('XP earned', '+' + r.xp)),
-      el('div', { class: 'small' }, p.kit.name + ' mastery ' + Progress.mastery(p.kit.id) + '/5 · Account level ' + Progress.level()),
+      el('div', { class: 'small' }, p.kit.name + ' mastery ' + Progress.mastery(p.kit.id) + '/5 · Account level ' + Progress.level()), this.perfLine(),
       r.final ? el('p', { class: 'storytext' }, 'The Sovereign falls, and with it the boundary heals. The city wakes to an ordinary morning, never knowing how close it came. Your name is spoken quietly among sorcerers now. Try a harder difficulty — or master another fighter.') : '',
       el('div', { class: 'row' }, r.next ? this.btn('Next Chapter ▶', () => r.next(), 'big primary') : '', r.retry ? this.btn(r.win || r.survival ? 'Play Again' : 'Retry', () => r.retry(), r.next ? '' : 'big primary') : '', this.btn('Main Menu', () => this.home()))));
   },
@@ -5093,7 +5098,7 @@ const Pad = {
 // ---- main.js ----
 // ===== main.js — boot, game loop, player controller and per-actor simulation =====
 const Main = {
-  fps: 60, frameMs: 16, last: 0, resScale: 1, perfT: 0, goodT: 0, fpsAcc: 0, fpsN: 0, ready: false, seenT: 0, errors: [],
+  fps: 60, frameMs: 16, last: 0, perf: { hist: new Uint32Array(101), n: 0, sum: 0, max: 0, slow: 0 }, resScale: 1, perfT: 0, goodT: 0, fpsAcc: 0, fpsN: 0, ready: false, seenT: 0, errors: [],
   init() {
     // staged boot so the loading screen can paint between generation steps (matters on slow Chromebooks)
     window.addEventListener('error', e => { Main.errors.push(String(e.message)); });
@@ -5123,6 +5128,18 @@ const Main = {
     else if (this.fps >= cap * 0.95) { this.goodT += 2; if (this.goodT >= 8 && this.resScale < 1) { this.resScale = Math.min(1, +(this.resScale + 0.1).toFixed(2)); this.goodT = 0; } }
     else this.goodT = 0;
   },
+  // run performance record for testers (diagnostics on: summary on the pause and results screens): live play only,
+  // frame intervals in 1 ms bins (the last bin holds 100 ms and longer); gaps over a second (tab switch, debugger) are skipped
+  perfReset() { const P = this.perf; P.hist.fill(0); P.n = 0; P.sum = 0; P.max = 0; P.slow = 0; },
+  perfRecord(ms) {
+    const G = Game; if (!G.active || G.paused || G.uiOpen || document.hidden || !(ms > 0) || ms > 1000) return;
+    const P = this.perf; P.hist[Math.min(100, ms | 0)]++; P.n++; P.sum += ms; if (ms > P.max) P.max = ms; if (ms > 50) P.slow++;
+  },
+  perfSummary() {
+    const P = this.perf; if (P.n < 30) return null;
+    let k = 0, i = 0; const lim = P.n * 0.99; for (; i < 100; i++) { k += P.hist[i]; if (k >= lim) break; }
+    return { frames: P.n, avgFps: 1000 * P.n / P.sum, lowFps: 1000 / (i + 1), maxMs: P.max, slow: P.slow };
+  },
   guessPreset() {
     const cores = navigator.hardwareConcurrency || 4; const mem = navigator.deviceMemory || 4;
     if (/CrOS/.test(navigator.userAgent) || cores <= 2 || mem <= 2 || Touch.coarse()) return 'low'; // Chromebooks, phones and tablets
@@ -5132,8 +5149,9 @@ const Main = {
     requestAnimationFrame(t => this.loop(t));
     const cap = Settings.s.fpsCap || 60; const minDt = 1000 / cap - 1.5;
     if (now - this.last < minDt) return;
-    let dt = (now - this.last) / 1000; this.last = now;
+    const iv = now - this.last; let dt = iv / 1000; this.last = now;
     if (dt > 0.1) dt = 0.1;
+    this.perfRecord(iv);
     const t0 = performance.now();
     try { this.frame(dt); } catch (e) { console.error(e); this.errors.push(String(e && e.stack || e)); if (this.errors.length > 50) this.errors.shift(); }
     Input.endFrame();

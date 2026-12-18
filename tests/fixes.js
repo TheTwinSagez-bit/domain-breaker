@@ -115,6 +115,23 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
   const artHash = () => pg.evaluate(() => { let h = 0; const seen = new Set(); const mix = t => { if (!t || !t.data || seen.has(t)) return; seen.add(t); for (let i = 0; i < t.data.length; i++) h = (Math.imul(h, 16777619) ^ t.data[i]) | 0; };
     TEX.forEach(mix); for (const k in FLOORTEX) mix(FLOORTEX[k]); for (const k in SPR) { const F = SPR[k].frames; for (const f in F) [].concat(F[f]).forEach(mix); } return { n: seen.size, h }; });
   const art1 = await artHash();
+  // run performance summary for test reports (diagnostics on): pause menu and results screen
+  const perf = await pg.evaluate(() => {
+    Settings.s.showFps = false; Modes.start(SurvivalMode(), 'jojo', {}); Game.uiOpen = false; const r = {};
+    r.reset = Main.perf.n === 0; r.none = Main.perfSummary() === null;
+    for (let i = 0; i < 200; i++) Main.perfRecord(i < 190 ? 20 : 70);
+    Game.paused = true; Main.perfRecord(500); Game.paused = false; Main.perfRecord(5000);
+    const s = Main.perfSummary(); r.sum = { frames: s.frames, avg: +s.avgFps.toFixed(1), low: +s.lowFps.toFixed(1), max: s.maxMs, slow: s.slow };
+    Game.pause(true); r.pauseOff = !document.querySelector('.panel.pause .perfline');
+    Settings.s.showFps = true; UI.show(UI.stack[UI.stack.length - 1], false); r.pauseOn = (document.querySelector('.panel.pause .perfline') || {}).textContent || '';
+    Game.pause(false); Game.player.dead = true; Game.mode.onPlayerDeath(); return r; });
+  await pg.waitForSelector('.panel.results', { timeout: 5000 });
+  perf.results = await pg.evaluate(() => (document.querySelector('.panel.results .perfline') || {}).textContent || '');
+  await pg.evaluate(() => { Settings.s.showFps = false; UI.home(); });
+  check('perf summary: reset per run, live frames only (paused and >1 s gaps skipped), 1% low and stutters counted',
+    perf.reset && perf.none && perf.sum.frames === 200 && perf.sum.avg === 44.4 && perf.sum.low === 14.1 && perf.sum.max === 70 && perf.sum.slow === 10, perf);
+  check('perf summary shows on the pause and results screens only with diagnostics on', perf.pauseOff && /44 FPS average/.test(perf.pauseOn) && /1% low 14/.test(perf.results), perf);
+
   // ---- B3: a corrupt save is kept for recovery and the player is told ----
   await pg.evaluate(() => { localStorage.setItem(Store.key, '{"xp": 12, broken'); localStorage.removeItem(Store.key + '.corrupt'); });
   await pg.reload(); await ready(pg);

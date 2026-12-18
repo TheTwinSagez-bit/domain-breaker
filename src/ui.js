@@ -266,10 +266,15 @@ const UI = {
     const quitTo = () => confirmBox('Quit this run?', 'Your progress in this run will be lost. Unlocks, achievements and records already earned are kept.', 'Quit to Menu', doQuit);
     const restart = () => { G.paused = false; const m = G.mode; const id = p.kit.id; G.active = false; G.over = true;
       if (m.id === 'campaign') this.startCampaign(m.chapter, id); else if (m.id === 'survival') Modes.start(SurvivalMode(), id, m.opts); else if (m.id === 'bossrush') Modes.start(BossRushMode(m.list), id); else if (m.id === 'duel') Modes.start(DuelMode(m.oppId, m.aiDiff), id, { diff: 'normal' }); else Modes.start(TrainingMode(), id); };
-    this.stack = [() => el('div', { class: 'panel pause' }, el('h2', {}, 'PAUSED'), el('div', { class: 'small' }, (G.mode.id === 'campaign' ? 'Chapter ' + G.mode.chapter + ': ' + G.mode.L.name : G.mode.id.toUpperCase()) + ' · ' + p.kit.name + ' · ' + fmtTime(G.run.time)),
+    this.stack = [() => el('div', { class: 'panel pause' }, el('h2', {}, 'PAUSED'), el('div', { class: 'small' }, (G.mode.id === 'campaign' ? 'Chapter ' + G.mode.chapter + ': ' + G.mode.L.name : G.mode.id.toUpperCase()) + ' · ' + p.kit.name + ' · ' + fmtTime(G.run.time)), this.perfLine(),
       el('div', { class: 'col' }, this.btn('Resume', () => G.pause(false), 'big primary'), this.btn('Restart', () => confirmBox('Restart this run?', 'The current run starts over from the beginning.', 'Restart', restart)), this.btn('Settings', () => this.settings()), this.btn('How to Play', () => this.howTo()), this.btn('Quit to Menu', quitTo), this.hostBar()),
       el('h3', {}, 'Moveset — ' + p.kit.name), moves)];
     this.show(this.stack[0], false);
+  },
+  /* the run's frame-rate summary, shown with diagnostics on (Settings → Show FPS / diagnostics) for test reports */
+  perfLine() {
+    const s = Settings.s.showFps && Main.perfSummary(); if (!s) return '';
+    return el('div', { class: 'small perfline' }, 'Performance: ' + s.avgFps.toFixed(0) + ' FPS average · 1% low ' + s.lowFps.toFixed(0) + ' · longest frame ' + Math.round(s.maxMs) + ' ms · ' + s.slow + ' frames over 50 ms · ' + Settings.s.preset + ' ' + Render.W + 'x' + Render.H + ' · v' + VERSION + ' ' + BUILD.commit);
   },
   hidePause() { Pad.rebinding = null; Input.rebinding = null; this.stack = []; this.root.innerHTML = ''; this.root.className = 'ingame'; },
   results(r) {
@@ -278,7 +283,7 @@ const UI = {
     const row = (k, v) => el('tr', {}, el('td', {}, k), el('td', {}, String(v)));
     this.show(() => el('div', { class: 'panel results ' + (r.survival ? 'scored' : r.win ? 'win' : 'lose') }, el('h2', {}, r.title), el('div', { class: 'small' }, r.sub || ''),
       el('table', { class: 'res' }, row('Score', r.score), row('Time', fmtTime(r.time)), row('Kills', r.kills), row('Damage dealt', Math.round(r.dmg)), row('Max combo', r.maxCombo), row('Rift Flashes', r.rifts), row('Domains expanded', r.domains), row('Clashes won', r.clashes), row('Secrets', r.secrets), row('XP earned', '+' + r.xp)),
-      el('div', { class: 'small' }, p.kit.name + ' mastery ' + Progress.mastery(p.kit.id) + '/5 · Account level ' + Progress.level()),
+      el('div', { class: 'small' }, p.kit.name + ' mastery ' + Progress.mastery(p.kit.id) + '/5 · Account level ' + Progress.level()), this.perfLine(),
       r.final ? el('p', { class: 'storytext' }, 'The Sovereign falls, and with it the boundary heals. The city wakes to an ordinary morning, never knowing how close it came. Your name is spoken quietly among sorcerers now. Try a harder difficulty — or master another fighter.') : '',
       el('div', { class: 'row' }, r.next ? this.btn('Next Chapter ▶', () => r.next(), 'big primary') : '', r.retry ? this.btn(r.win || r.survival ? 'Play Again' : 'Retry', () => r.retry(), r.next ? '' : 'big primary') : '', this.btn('Main Menu', () => this.home()))));
   },

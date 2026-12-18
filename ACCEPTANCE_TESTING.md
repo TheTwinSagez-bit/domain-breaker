@@ -112,6 +112,7 @@ Test on at least **one Android phone (Chrome)**, **one iPhone (Safari)** and **o
 - [ ] Phone / tablet: open the game and tap *Tap to start* on the spot where a menu button sits underneath: you land on the title menu, nothing else opens; the next tap works normally.
 - [ ] First visit on a fresh browser profile (or after *Reset all settings*): a fast desktop starts on **High**, an ordinary laptop on **Medium**, a Chromebook / phone on **Low**; one preset button is highlighted in Settings.
 - [ ] First domain expansion of a session: note any visible hitch on a Chromebook (Low preset) — the v1.3 performance work targets it.
+- [ ] Performance reports: turn on Settings → *Show FPS / diagnostics*, play a busy fight (and open a domain), then press Esc. Copy the **Performance:** line under the pause title (average FPS, 1% low, longest frame, frames over 50 ms, preset, resolution, build) into the report; the results screen shows the same for the whole run. Chromebook on Low: the 1% low is the number that matters for "≥30 FPS".
 
 ---
 
