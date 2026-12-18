@@ -15,7 +15,19 @@ function outline(c, col = '#000') { // 1px dark outline for readability
   d.data.set(o); g.putImageData(d, 0, 0); return c;
 }
 function hardAlpha(c) { const g = c.getContext('2d'); const d = g.getImageData(0, 0, c.width, c.height); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 100 ? 255 : 0; g.putImageData(d, 0, 0); return c; }
-function frameTex(w, h, fn) { const c = mkCanvas(w, h); const g = c.getContext('2d'); fn(g); hardAlpha(c); outline(c, '#0a0608'); return texFromCanvas(c); }
+// hardAlpha + outline + texFromCanvas on one readback (they used to read the canvas back three times). Same pixels: a fully
+// transparent texel reads back as 0,0,0,0 after a put/get round trip, so it is zeroed here too.
+function frameTex(w, h, fn) {
+  const c = mkCanvas(w, h); const g = c.getContext('2d'); fn(g);
+  const s = g.getImageData(0, 0, w, h).data;
+  for (let i = 0; i < s.length; i += 4) { if (s[i + 3] > 100) s[i + 3] = 255; else s[i] = s[i + 1] = s[i + 2] = s[i + 3] = 0; }
+  const o = new Uint8ClampedArray(s); const R = 0x0a, G = 0x06, B = 0x08;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4; if (s[i + 3] > 0) continue;
+    if ((x > 0 && s[i - 1] > 0) || (x < w - 1 && s[i + 7] > 0) || (y > 0 && s[i - w * 4 + 3] > 0) || (y < h - 1 && s[i + w * 4 + 3] > 0)) { o[i] = R; o[i + 1] = G; o[i + 2] = B; o[i + 3] = 255; }
+  }
+  return { w, h, data: new Uint32Array(o.buffer) };
+}
 function makeFrames(w, h, draw, extra) {
   const f = {
     idle: [frameTex(w, h, g => draw(g, { ph: 0 })), frameTex(w, h, g => draw(g, { ph: 1 }))],

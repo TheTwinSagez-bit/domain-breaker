@@ -111,9 +111,15 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
   check('Tab and Esc close the Training options panel and stay closed', tabs.TabOpen && tabs.TabClosed && tabs.EscapeOpen && tabs.EscapeClosed, tabs);
   await pg.evaluate(() => { Game.active = false; });
 
+  // generated art is seeded: every texture and sprite is identical on every load (lets optimisations be checked pixel for pixel)
+  const artHash = () => pg.evaluate(() => { let h = 0; const seen = new Set(); const mix = t => { if (!t || !t.data || seen.has(t)) return; seen.add(t); for (let i = 0; i < t.data.length; i++) h = (Math.imul(h, 16777619) ^ t.data[i]) | 0; };
+    TEX.forEach(mix); for (const k in FLOORTEX) mix(FLOORTEX[k]); for (const k in SPR) { const F = SPR[k].frames; for (const f in F) [].concat(F[f]).forEach(mix); } return { n: seen.size, h }; });
+  const art1 = await artHash();
   // ---- B3: a corrupt save is kept for recovery and the player is told ----
   await pg.evaluate(() => { localStorage.setItem(Store.key, '{"xp": 12, broken'); localStorage.removeItem(Store.key + '.corrupt'); });
   await pg.reload(); await ready(pg);
+  const art2 = await artHash();
+  check('generated textures and sprites are identical on every load', art1.n > 300 && art1.n === art2.n && art1.h === art2.h, { art1, art2 });
   const b3 = await pg.evaluate(() => ({ corrupt: Store.corrupt, kept: localStorage.getItem(Store.key + '.corrupt'), xp: Progress.d.xp, ok: Store.ok }));
   check('B3 corrupt save copied to a backup key', b3.corrupt === 'domainBreaker.save.v1.corrupt' && b3.kept === '{"xp": 12, broken', b3);
   check('B3 game starts with a fresh, writable profile', b3.xp === 0 && b3.ok, b3);

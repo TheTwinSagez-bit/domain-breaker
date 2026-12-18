@@ -7,6 +7,7 @@
 - **Accessibility** section in Settings: **Screen flashes** (0–100%; full-screen flashes from domains, clashes, parries, hits), **HUD text size** (80–150%; messages, objective, banner subtitles, damage-source readout), **Hazard floor patterns** (lava stripes, toxic dots, live-rail bars, thorn cross-hatch, so hazards don't rely on colour alone), and a **Reduce flashing & motion** button (flashes 20%, damage effects 30%, shake/head bob/hit-stop off). All persist and are sanitised on load. No measurable render cost with patterns off (`tests/abbench.js`).
 
 ### Fixed
+- The *pipes* wall texture placed its slime patch with unseeded randomness, so it differed on every load; it is now seeded like every other generated texture (a check in `tests/fixes.js` keeps all generated art identical across loads).
 - **B1** Dying in Endless Survival was recorded as a win. It now counts as a death (Deaths statistic) and not as a mastery win; the run still earns full XP and keeps its high-score entry; the results title uses a neutral gold style with "Play Again".
 - **B2** Touch players were shown keyboard keys. The Training objective, the domain-clash prompt, the sure-hit warning and the Training-panel domain test now name the on-screen buttons (`☰`, `DOMAIN`, `GRD`, "TAP") while touch controls are in use (`actLabel()` in `config.js`).
 - **B3** An unreadable save is now copied to `domainBreaker.save.v1.corrupt` (later ones get a timestamp suffix, the first copy is never overwritten) before a fresh profile starts, and a notice tells the player.
@@ -35,7 +36,7 @@
 - **Sound voice cap:** at most 28 overlapping world sound effects (44 for menu / player sounds); crowded late Survival waves could stack 60+ at once (measured), which costs low-end devices audio-thread time and only adds mush. Distant positional sounds are dropped first.
 - Fewer JIT deoptimisations: actor objects, `Game` and `Render` now declare every property they ever get (17 actor fields such as `domain`, `kbSrc`, `dashDir`, `_vis`; `Game.gate/boss/dtStep`; the renderer's scratch tables). Adding them mid-fight changed object shapes and made V8 discard optimised code for the renderer and update loop, typically on the first domain expansion. Verified: no object gains properties during Survival, Duel or Campaign runs; deopt invalidations at the first expansion dropped from 42 to ~25. Frame-time effect is within the container's measurement noise; real-device check pending.
 - Domain barrier walls no longer rebuild a texture-cache key string for every screen column on every frame.
-- **Faster loading:** the procedural texture and sprite generators read their canvases back many times; those canvases are now created CPU-side (`willReadFrequently`), which removes Chrome's console warning and cut time-to-ready from 348 to 293 ms in the container (median of 6). Expect a larger gain on devices with a real GPU, where each readback was a GPU round trip.
+- **Faster loading:** the procedural texture and sprite generators read their canvases back many times; those canvases are now created CPU-side (`willReadFrequently`), which removes Chrome's console warning; sprite frames are now post-processed (alpha threshold + outline) on a single readback instead of three, and the noise generator computes its per-column terms once. Same pixels (checked texture by texture). Time-to-ready in the container: about 310 → 250 ms (median of 6, interleaved). Expect a larger gain on devices with a real GPU, where each readback was a GPU round trip.
 - **Cheaper sprites in crowds:** each sprite column now skips its transparent rows (opaque spans cached per texture) and the tint/fog maths is folded out of the per-pixel loop. Render time with 40 curses in view (headless, median): Low 1.80 → 1.65 ms, Medium 4.6 → 3.1 ms, High 9.1 → 7.4 ms. A few edge pixels per frame may pick the neighbouring texel row (rounding), nothing visible.
 
 ### Deployment
@@ -53,7 +54,7 @@
 - New cross-browser CI job: smoke, save, settings, combat, ui, fixes, a11y, gamepad, audio and touch-engines on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).
 - Deploy workflow: new `tag-release` job creates the `v<VERSION>` tag on the deployed commit when a push to `main` changes `VERSION` (never on docs-only merges, never moves a tag).
 - GitHub Actions moved to `actions/checkout@v5` / `actions/setup-node@v5` (Node 24 runtime).
-- New `tests/fixes.js` (34 checks) in run-all and both workflows.
+- New `tests/fixes.js` (35 checks) in run-all and both workflows.
 
 ## 1.2.0 — 2026-12-14 (production)
 **Released to production 2026-12-14 18:28 UTC**: PR #1, merge commit `0cbde4a`, *Deploy to GitHub Pages* run 49360165568 (all tests and deploy green). Tag `v1.2.0` → `0cbde4a` (to be created by the owner; see DEPLOYMENT.md). Known issues: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

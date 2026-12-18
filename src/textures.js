@@ -14,11 +14,16 @@ function vnoise(rng, w, h, cell) { // tileable value noise
   const gw = Math.ceil(w / cell), gh = Math.ceil(h / cell); const g = [];
   for (let i = 0; i < gw * gh; i++) g.push(rng.f());
   const out = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const fx = x / cell, fy = y / cell, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
-    const a = g[(y0 % gh) * gw + (x0 % gw)], b = g[(y0 % gh) * gw + ((x0 + 1) % gw)], c = g[((y0 + 1) % gh) * gw + (x0 % gw)], d = g[((y0 + 1) % gh) * gw + ((x0 + 1) % gw)];
-    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
-    out[y * w + x] = lerp(lerp(a, b, sx), lerp(c, d, sx), sy);
+  /* the column terms do not depend on the row: computed once (same arithmetic as before, so the same values) */
+  const cA = new Int32Array(w), cB = new Int32Array(w), cS = new Float64Array(w);
+  for (let x = 0; x < w; x++) { const fx = x / cell, x0 = Math.floor(fx), tx = fx - x0; cA[x] = x0 % gw; cB[x] = (x0 + 1) % gw; cS[x] = tx * tx * (3 - 2 * tx); }
+  for (let y = 0; y < h; y++) {
+    const fy = y / cell, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty), r0 = (y0 % gh) * gw, r1 = ((y0 + 1) % gh) * gw;
+    for (let x = 0; x < w; x++) {
+      const a = g[r0 + cA[x]], b = g[r0 + cB[x]], c = g[r1 + cA[x]], d = g[r1 + cB[x]], sx = cS[x];
+      const top = a + (b - a) * sx, bot = c + (d - c) * sx;
+      out[y * w + x] = top + (bot - top) * sy;
+    }
   }
   return out;
 }
@@ -55,7 +60,7 @@ const WALL_DEFS = {
   subwayTile: (g, r) => { g.fillStyle = '#2b3a3a'; g.fillRect(0, 0, 64, 64); for (let y = 0; y < 64; y += 8) for (let x = 0; x < 64; x += 16) { g.fillStyle = shade('#b8c8bc', r.range(0.75, 1.0)); g.fillRect(x + ((y / 8) % 2 ? 8 : 0) % 16 + 1, y + 1, 14, 6); } g.fillStyle = '#3f6e5a'; g.fillRect(0, 28, 64, 6); g.fillStyle = '#9b2'; grain(g, r, 64, 64, 0.35); cracks(g, r, 3, 'rgba(20,30,20,0.6)'); g.fillStyle = 'rgba(60,40,20,0.35)'; g.fillRect(0, 50, 64, 14); },
   subwaySign: (g, r) => { WALL_DEFS.subwayTile(g, r); g.fillStyle = '#121a20'; g.fillRect(6, 12, 52, 16); g.fillStyle = '#e8d24a'; g.fillRect(8, 14, 6, 12); g.fillStyle = '#ddd'; for (let i = 0; i < 6; i++) g.fillRect(18 + i * 6, 17, 4, 6); },
   concrete: (g, r) => { g.fillStyle = '#6b6a66'; g.fillRect(0, 0, 64, 64); grain(g, r, 64, 64, 0.5); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 31, 64, 2); g.fillRect(31, 0, 2, 64); cracks(g, r, 4, 'rgba(25,25,25,0.7)'); },
-  pipes: (g, r) => { g.fillStyle = '#3c3a36'; g.fillRect(0, 0, 64, 64); grain(g, r, 64, 64, 0.4); for (const [y, c] of [[10, '#7b5b3a'], [26, '#5b6b6b'], [44, '#6b4b3b']]) { g.fillStyle = c; g.fillRect(0, y, 64, 9); g.fillStyle = shade(c, 1.35); g.fillRect(0, y + 1, 64, 2); g.fillStyle = shade(c, 0.6); g.fillRect(0, y + 7, 64, 2); g.fillStyle = '#222'; g.fillRect(20, y - 1, 4, 11); g.fillRect(50, y - 1, 4, 11); } g.fillStyle = 'rgba(90,140,40,0.5)'; g.fillRect(rand(0, 50), 53, 10, 11); },
+  pipes: (g, r) => { g.fillStyle = '#3c3a36'; g.fillRect(0, 0, 64, 64); grain(g, r, 64, 64, 0.4); for (const [y, c] of [[10, '#7b5b3a'], [26, '#5b6b6b'], [44, '#6b4b3b']]) { g.fillStyle = c; g.fillRect(0, y, 64, 9); g.fillStyle = shade(c, 1.35); g.fillRect(0, y + 1, 64, 2); g.fillStyle = shade(c, 0.6); g.fillRect(0, y + 7, 64, 2); g.fillStyle = '#222'; g.fillRect(20, y - 1, 4, 11); g.fillRect(50, y - 1, 4, 11); } g.fillStyle = 'rgba(90,140,40,0.5)'; g.fillRect(r.range(0, 50), 53, 10, 11); },
   brick: (g, r) => { bricks(g, r, 64, 64, '#7a3b2e', '#3b2a24'); grain(g, r, 64, 64, 0.3); cracks(g, r, 2, 'rgba(0,0,0,0.5)'); },
   ruinBrick: (g, r) => { bricks(g, r, 64, 64, '#5f4a44', '#2a2220'); grain(g, r, 64, 64, 0.45); g.fillStyle = 'rgba(0,0,0,0.6)'; g.beginPath(); g.moveTo(40, 0); g.lineTo(64, 0); g.lineTo(64, 30); g.lineTo(52, 18); g.closePath(); g.fill(); g.fillStyle = 'rgba(20,10,5,0.4)'; g.fillRect(0, 0, 64, 10); },
   storefront: (g, r) => { g.fillStyle = '#2a2a30'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#4a6a7a'; g.fillRect(4, 14, 56, 34); g.fillStyle = '#1a2a33'; g.fillRect(6, 16, 52, 30); g.strokeStyle = '#9bd'; g.beginPath(); g.moveTo(10, 44); g.lineTo(30, 18); g.moveTo(30, 46); g.lineTo(52, 20); g.stroke(); g.fillStyle = '#c33'; g.fillRect(4, 4, 56, 8); g.fillStyle = '#fd6'; for (let i = 0; i < 7; i++) g.fillRect(8 + i * 7, 6, 4, 4); grain(g, r, 64, 64, 0.3); },
