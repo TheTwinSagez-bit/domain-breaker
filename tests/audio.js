@@ -69,10 +69,15 @@ const musicLit = [...new Set([...src.matchAll(/Music\.(?:play\(|override = )'([A
 
   console.log('… mixer');
   // mixer: settings reach the bus gains; music is scaled under effects
-  const mix = await pg.evaluate(() => { Audio.init(); if (!Audio.ok) return { ok: false };
-    Settings.s.master = 0.5; Settings.s.sfx = 0.25; Settings.s.music = 1; Audio.applyVolume();
-    const o = { ok: true, master: Audio.master.gain.value, sfx: Audio.sfxBus.gain.value, music: Audio.musBus.gain.value };
-    Settings.s.master = 0; Audio.applyVolume(); o.muted = Audio.master.gain.value; Settings.init(null); Audio.applyVolume(); return o; });
+  // read the gains back after a moment: on a running context Chrome's AudioParam.value can report the last rendered value
+  // until the audio thread catches up (CI once read the pre-mute 0.5 straight after muting)
+  const settle = () => new Promise(r => setTimeout(r, 120));
+  let mix = await pg.evaluate(() => { Audio.init(); if (!Audio.ok) return { ok: false }; Settings.s.master = 0.5; Settings.s.sfx = 0.25; Settings.s.music = 1; Audio.applyVolume(); return { ok: true }; });
+  if (mix.ok) {
+    await settle(); Object.assign(mix, await pg.evaluate(() => ({ master: Audio.master.gain.value, sfx: Audio.sfxBus.gain.value, music: Audio.musBus.gain.value })));
+    await pg.evaluate(() => { Settings.s.master = 0; Audio.applyVolume(); }); await settle();
+    mix.muted = await pg.evaluate(() => { const v = Audio.master.gain.value; Settings.init(null); Audio.applyVolume(); return v; });
+  }
   check('volume settings reach the mixer (master, effects, music ×0.55, mute)', mix.ok && Math.abs(mix.master - 0.5) < 1e-6 && Math.abs(mix.sfx - 0.25) < 1e-6 && Math.abs(mix.music - 0.55) < 1e-3 && mix.muted === 0, mix);
 
   console.log('… voice cap');
