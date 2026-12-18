@@ -8,9 +8,20 @@ const { execSync } = require('child_process');
 let commit = process.env.GITHUB_SHA || ''; try { if (!commit) commit = execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim(); } catch (e) { commit = 'local'; }
 const date = new Date().toISOString().slice(0, 10);
 let js = '"use strict";\nconst BUILD_INFO = ' + JSON.stringify({ commit: commit.slice(0, 7), date }) + ';\n';
+// Code swallowed by a // comment: an inline comment added mid-line silently turns the rest of the line into comment text
+// (three times in v1.2/v1.3; one reached production as KNOWN_ISSUES B6). When the result still parses, only this check
+// notices. It looks for statements inside line comments; rephrase a comment that trips it, or put it on its own line.
+const SWALLOWED = /(\bif \([^)]*\) *(return|[a-zA-Z_.]+ *=)|\breturn [^;]*;|[;)] *[a-zA-Z_.\[\]]+ *(=|\+=|-=) *[^=;]*;|\}, *\{ *passive|\b(const|let|var) [a-zA-Z_]+ *=|\b[a-zA-Z_]+\.[a-zA-Z_]+\([^)]*\);|\b[a-zA-Z_]+ = \(\(|\) \{$|\}\);?$|\bawait [a-zA-Z_]|; *\} *$)/;
+function swallowedCode(code) {
+  const out = []; code.split('\n').forEach((line, i) => {
+    const s = line.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/g, "''"); if (/https?:/.test(s)) return;
+    const m = s.match(/(?<![:/])\/\/(.*)$/); if (m && SWALLOWED.test(m[1])) out.push((i + 1) + ': ' + line.trim().slice(0, 140));
+  }); return out;
+}
 for (const f of ORDER) {
   const code = fs.readFileSync(path.join(ROOT, 'src', f + '.js'), 'utf8');
   try { new vm.Script(code, { filename: f + '.js' }); } catch (e) { console.error('Syntax error in src/' + f + '.js:', e.message); process.exit(1); }
+  const sw = swallowedCode(code); if (sw.length) { console.error('Code inside a // comment in src/' + f + '.js (move the comment to its own line or use /* */):\n  ' + sw.join('\n  ')); process.exit(1); }
   js += '\n// ---- ' + f + '.js ----\n' + code + '\n';
 }
 try { new vm.Script(js, { filename: 'bundle.js' }); } catch (e) { console.error('Bundle syntax error:', e.message); process.exit(1); }

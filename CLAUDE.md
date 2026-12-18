@@ -6,6 +6,7 @@ Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30
 ## Ground rules
 - Plain classic scripts sharing one global scope — **no ES modules, no bundler, no runtime dependencies** (must run from `file://`).
 - Never write a literal closing script tag inside `src/*.js` (the build refuses it; split the string as in `UI.buildOffline`).
+- Don't add inline `//` comments mid-line after code: the build refuses lines whose `//` comment contains code (it once commented out live code; see KNOWN_ISSUES B6).
 - No external assets. All art/audio is procedural (`textures.js`, `sprites.js`, `audio.js`).
 - Do not mark features complete in ROADMAP.md unless a test or a human verified them.
 - The page shell (head, loading screen) lives in `PAGE` in `src/util.js`; never hand-edit `index.html`.
@@ -53,5 +54,5 @@ Everything in the original directive is implemented and tested except what ROADM
 2. Real-hardware performance pass on a Chromebook (Low preset). JS is ~1–2 ms/frame in the container; the rest is canvas/compositing, which only real devices can measure. Keep object shapes stable (the soak test fails if properties are added mid-run).
 3. Replace provisional fighter names before any public release (data-only change).
 4. Real-device checks for touch controls (iOS Safari, Android Chrome) and controllers (Xbox / PlayStation).
-5. Editing hazard seen three times: an inline `//` comment added mid-line swallowed the code after it (one reached production as B6). Put comments on their own line or use `/* */`; the build only catches it when the result is a syntax error.
+5. Editing hazard seen three times: an inline `//` comment added mid-line swallowed the code after it (one reached production as B6). Put comments on their own line or use `/* */`. `tools/build.js` now refuses `src` files with statements inside a `//` comment (heuristic; rephrase a comment that trips it).
 Commit on `claude/stoic-pascal-zxjfw1`; do not open a PR unless asked.
