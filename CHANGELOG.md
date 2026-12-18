@@ -7,20 +7,20 @@
 - **Accessibility** section in Settings: **Screen flashes** (0–100%; full-screen flashes from domains, clashes, parries, hits), **HUD text size** (80–150%; messages, objective, banner subtitles, damage-source readout), **Hazard floor patterns** (lava stripes, toxic dots, live-rail bars, thorn cross-hatch, so hazards don't rely on colour alone), and a **Reduce flashing & motion** button (flashes 20%, damage effects 30%, shake/head bob/hit-stop off). All persist and are sanitised on load. No measurable render cost with patterns off (`tests/abbench.js`).
 
 ### Fixed
-- Firefox: music and sound effects could throw `InvalidStateError: Navigated away from page` while the page was reloading or closing (new audio nodes on a page being unloaded). Audio now goes quiet on `pagehide` and resumes on `pageshow`.
-- Touch: the page no longer tries to cancel touch moves that can't be cancelled (Chrome logged an intervention warning for each during scrolls).
-- **B7:** a key rebind started in Settings stayed armed after leaving the screen without pressing a key; the next key pressed (even in a run) was silently rebound and the game threw an error that could blank the menu. Leaving or redrawing any screen now cancels a pending key or controller rebind. Found by the new monkey test; regression test in `tests/fixes.js`.
-- Controller (branch-only): holding MENU for more than a frame while moving could pause and immediately resume; a pending controller rebind survived leaving Settings and captured the next in-game button. Both fixed with tests.
-- Presses buffered just before being stunned (techniques since v1.2.0; domain and dash/dodge buffers added on the branch) fired when the stun ended, seconds later. A stun now drops them. Test in `tests/fixes.js`.
-- **B6:** the first-visit graphics preset guess only ever returned Low (the High / Medium branches had been commented out by mistake in v1.2.0), so other machines started on Medium values with no preset selected. `Settings.applyPreset` now ignores unknown names. Test in `tests/fixes.js`.
-- The Training hint in the corner showed the keyboard key while using a controller; it now shows the controller button.
-- Closed-domain barriers recorded which side each projectile started on as a new property named after the domain (`d17`, `d18`, …) on the projectile itself, so every domain gave projectiles a new hidden class; this is now kept in a per-domain `WeakMap`. Regression test: a barrier stops a projectile from outside and takes its damage.
-- Closed-domain barrier walls drew as flat colour on the development branch (a refactor left the texture column unset); regression test added. Never in production.
 - **B1** Dying in Endless Survival was recorded as a win. It now counts as a death (Deaths statistic) and not as a mastery win; the run still earns full XP and keeps its high-score entry; the results title uses a neutral gold style with "Play Again".
 - **B2** Touch players were shown keyboard keys. The Training objective, the domain-clash prompt, the sure-hit warning and the Training-panel domain test now name the on-screen buttons (`☰`, `DOMAIN`, `GRD`, "TAP") while touch controls are in use (`actLabel()` in `config.js`).
 - **B3** An unreadable save is now copied to `domainBreaker.save.v1.corrupt` (later ones get a timestamp suffix, the first copy is never overwritten) before a fresh profile starts, and a notice tells the player.
 - **B4** Pressing Esc within 300 ms of mouse capture released the mouse without pausing; the Esc keyup that follows now pauses.
 - **B5** Dash and dodge pressed during a dash/dodge (or ≤0.2 s before dodge is ready) and Domain pressed during a technique cast are buffered instead of dropped.
+- **B6:** the first-visit graphics preset guess only ever returned Low (the High / Medium branches had been commented out by mistake in v1.2.0), so other machines started on Medium values with no preset selected. `Settings.applyPreset` now ignores unknown names. Test in `tests/fixes.js`.
+- **B7:** a key rebind started in Settings stayed armed after leaving the screen without pressing a key; the next key pressed (even in a run) was silently rebound and the game threw an error that could blank the menu. Leaving or redrawing any screen now cancels a pending key or controller rebind. Found by the new monkey test; regression test in `tests/fixes.js`.
+- Firefox: music and sound effects could throw `InvalidStateError: Navigated away from page` while the page was reloading or closing (new audio nodes on a page being unloaded). Audio now goes quiet on `pagehide` and resumes on `pageshow`.
+- Touch: the page no longer tries to cancel touch moves that can't be cancelled (Chrome logged an intervention warning for each during scrolls).
+- Controller (branch-only): holding MENU for more than a frame while moving could pause and immediately resume; a pending controller rebind survived leaving Settings and captured the next in-game button. Both fixed with tests.
+- Presses buffered just before being stunned (techniques since v1.2.0; domain and dash/dodge buffers added on the branch) fired when the stun ended, seconds later. A stun now drops them. Test in `tests/fixes.js`.
+- The Training hint in the corner showed the keyboard key while using a controller; it now shows the controller button.
+- Closed-domain barriers recorded which side each projectile started on as a new property named after the domain (`d17`, `d18`, …) on the projectile itself, so every domain gave projectiles a new hidden class; this is now kept in a per-domain `WeakMap`. Regression test: a barrier stops a projectile from outside and takes its damage.
+- Closed-domain barrier walls drew as flat colour on the development branch (a refactor left the texture column unset); regression test added. Never in production.
 - A mouse capture granted just after the game paused (e.g. Esc right after closing the Training panel) kept the mouse captured on the pause menu, so clicks such as **Resume** went nowhere; the capture is now released immediately. Resuming also discards presses made in the menus, so a stale Esc/P can't re-pause the run. (Root cause of the intermittent `input.js`/`ui.js` CI failures.)
 - Browsers refuse a mouse re-capture for about a second after the player leaves it with Esc; the game treated that like a page that blocks capture (permanent free-look plus the "This page blocks mouse capture" warning). A refusal now only counts as a block if capture has never worked in the session; otherwise the next click simply captures again.
 - **Tab could not close the Training options panel** (it closed and reopened on the next frame; Esc closed it and opened the pause menu). Pre-existing since v1.1.0. Closing the panel now discards that frame's key presses.
@@ -38,13 +38,13 @@
 - New `tests/compat.js`: save compatibility with the previous release both ways (rollback safety), against the new `releases/DomainBreaker-v1.2.0.html` snapshot.
 - New `tests/monkey.js`: seeded random keyboard / mouse / controller / menu input across every mode and fighter, plus a `touch` mode (real multi-touch on a landscape phone); in run-all and both workflows.
 - `tests/soak.js`: when nothing is in sight the autopilot now walks a grid path to the nearest enemy, as a player would (a straggler out of sight used to stall the run). `tests/touch.js` reports what covers the Training button if the tap fails.
-- New `tests/audio.js` (11 checks): first automated audio coverage, in run-all, both workflows and the cross-browser job.
-- New `tests/gamepad.js` (28 checks, mocked `navigator.getGamepads`) in run-all, both workflows and the cross-browser job.
+- New `tests/audio.js` (12 checks): first automated audio coverage, in run-all, both workflows and the cross-browser job.
+- New `tests/gamepad.js` (31 checks, mocked `navigator.getGamepads`) in run-all, both workflows and the cross-browser job.
 - New `tests/a11y.js` (10 checks) in run-all, both workflows and the cross-browser job.
-- New cross-browser CI job: smoke, save, settings, combat, ui and fixes on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).
+- New cross-browser CI job: smoke, save, settings, combat, ui, fixes, a11y, gamepad and audio on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).
 - Deploy workflow: new `tag-release` job creates the `v<VERSION>` tag on the deployed commit when a push to `main` changes `VERSION` (never on docs-only merges, never moves a tag).
 - GitHub Actions moved to `actions/checkout@v5` / `actions/setup-node@v5` (Node 24 runtime).
-- New `tests/fixes.js` (24 checks) in run-all and both workflows.
+- New `tests/fixes.js` (30 checks) in run-all and both workflows.
 
 ## 1.2.0 — 2026-12-14 (production)
 **Released to production 2026-12-14 18:28 UTC**: PR #1, merge commit `0cbde4a`, *Deploy to GitHub Pages* run 49360165568 (all tests and deploy green). Tag `v1.2.0` → `0cbde4a` (to be created by the owner; see DEPLOYMENT.md). Known issues: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

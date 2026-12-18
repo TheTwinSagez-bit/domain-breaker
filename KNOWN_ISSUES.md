@@ -9,7 +9,7 @@ Confirmed by reading the code or from test/CI logs. **None are fixed in v1.2.0**
 | Live Google Sites page | Embedding only tested with local iframes that mimic the Sites sandbox. | Medium |
 | Real-hardware frame rate (Chromebook, phones) | Only JavaScript cost in a headless container has been measured; no real FPS figures exist. | Medium |
 | Audio mix | *(dev branch: `tests/audio.js` now checks that every sound exists, renders and doesn't clip, and that volumes and the voice cap work.)* Whether the mix *sounds* right (balance, fatigue, the voice cap in a crowded wave) still needs ears. | Medium |
-| Firefox / Safari | *(dev branch: CI now runs eight suites on Firefox and WebKit as well; all pass.)* Real Safari on Mac / iPad and real Firefox still untested by a human. | Medium |
+| Firefox / Safari | *(dev branch: CI now runs nine suites on Firefox and WebKit as well; all pass.)* Real Safari on Mac / iPad and real Firefox still untested by a human. | Medium |
 | Chapter 2 difficulty after the fix | Simulation shows the Shellback can now be flanked; whether the chapter *feels* fair needs a human. | Medium |
 
 ## Bugs (confirmed)
