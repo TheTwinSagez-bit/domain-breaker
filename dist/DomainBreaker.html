@@ -155,7 +155,7 @@ body.touchgame .clickhint { bottom: auto; top: 58px; }
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"0fc276c","date":"2026-12-18"};
+const BUILD_INFO = {"commit":"5f52f94","date":"2026-12-18"};
 
 // ---- util.js ----
 'use strict';
@@ -318,6 +318,7 @@ const DEFAULT_SETTINGS = {
   fov: 70, sens: 1.0, keyTurn: 3.4, master: 0.8, sfx: 0.85, music: 0.45, shake: 1.0, showFps: false,
   dmgNumbers: true, crosshair: true, minimap: true, difficulty: 'normal', headBob: true, hitstop: true, autoRes: true,
   dmgFx: 1.0, hurtDir: true, settingsVer: 2,
+  flashFx: 1.0, hudText: 1.0, hzPattern: false, // v1.3 accessibility: full-screen flash intensity, HUD message text size, patterned hazard floors
   touchUi: 'auto', touchSens: 1.0, touchSize: 1.0, // touch controls: auto-detect / on / off, look speed, button size // v1.2: damage screen-effect intensity (0 = off), directional damage indicators
   keys: null,
 };
@@ -332,7 +333,7 @@ const Settings = {
     // v1.1 -> v1.2: keyboard turning was too slow; move players still on the old default to the new one
     if (!(saved.settingsVer >= 2) && saved.keyTurn === 2.6) this.s.keyTurn = DEFAULT_SETTINGS.keyTurn;
     if (!['auto', 'on', 'off'].includes(this.s.touchUi)) this.s.touchUi = 'auto'; this.s.touchSens = clamp(this.s.touchSens, 0.3, 3); this.s.touchSize = clamp(this.s.touchSize, 0.7, 1.4);
-    this.s.keyTurn = clamp(this.s.keyTurn, 1, 8); this.s.dmgFx = clamp(this.s.dmgFx, 0, 1); this.s.settingsVer = 2;
+    this.s.keyTurn = clamp(this.s.keyTurn, 1, 8); this.s.dmgFx = clamp(this.s.dmgFx, 0, 1); this.s.flashFx = clamp(this.s.flashFx, 0, 1); this.s.hudText = clamp(this.s.hudText, 0.8, 1.5); this.s.settingsVer = 2;
   },
   // key bindings: keep only valid saved codes per known action; missing/malformed/outdated entries use DEFAULT_KEYS
   sanitizeKeys(keys) {
@@ -3539,6 +3540,7 @@ const Render = {
     const [e1r, e1g, e1b] = env ? hexToRgb(env.color) : [0, 0, 0]; const [e2r, e2g, e2b] = env ? hexToRgb(env.color2) : [0, 0, 0];
     const tm = G.time;
     // hazards: damaging floors pulse so they read clearly at any preset; flat floors use each hazard's average colour
+    const hzPat = !!Settings.s.hzPattern;
     const hzMin = this.hzMin || (this.hzMin = new Float64Array(8)), hzFlat = this.hzFlat || (this.hzFlat = Render.hazardFlatColours());
     { const pulse = 0.6 + 0.22 * Math.sin(tm * 4); for (let k = 1; k < 8; k++) hzMin[k] = k === HZ.WATER ? 0 : pulse; hzMin[HZ.LAVA] = 0.85 + 0.15 * Math.sin(tm * 3); } // per-frame hazard glow floor
     // domain floor rings: precompute colour by squared distance (avoids sqrt+sin per pixel — big win on slow CPUs)
@@ -3577,7 +3579,15 @@ const Render = {
           else {
             let c2;
             if (flat) c2 = hz ? hzFlat[hz] : tex.data[2080]; else c2 = tex.data[((((fy - cyi) * 64) | 0) & 63) * 64 + ((((fx - cxi) * 64) | 0) & 63)];
-            const bb = hz ? Math.max(b, hzMin[hz]) : b;
+            let bb = hz ? Math.max(b, hzMin[hz]) : b;
+            if (hz && hzPat) { // accessibility: a distinct pattern per hazard so floors don't rely on colour alone
+              const u = fx - cxi, v = fy - cyi; let mark = false;
+              if (hz === HZ.LAVA) mark = ((u + v) * 3) % 1 < 0.28; // diagonal stripes
+              else if (hz === HZ.TOXIC) { const du = (u * 3) % 1 - 0.5, dv = (v * 3) % 1 - 0.5; mark = du * du + dv * dv < 0.07; } // dots
+              else if (hz === HZ.RAIL) mark = (v * 4) % 1 < 0.22; // bars
+              else if (hz === HZ.THORNS) { const a1 = u - v, a2 = u + v - 1; mark = (a1 < 0.09 && a1 > -0.09) || (a2 < 0.09 && a2 > -0.09); } // cross-hatch
+              if (mark) bb *= 0.25;
+            }
             const ibb = 1 - bb;
             col = ((255 << 24) | ((((c2 >> 16) & 255) * bb + fb * ibb) << 16) | ((((c2 >> 8) & 255) * bb + fg * ibb) << 8) | ((c2 & 255) * bb + fr * ibb)) >>> 0;
           }
@@ -3864,7 +3874,7 @@ const HUD = {
     }
     // ---- vignettes ----
     if (p.hp < p.maxHp * 0.3 && !p.dead) { const k = (1 - p.hp / (p.maxHp * 0.3)) * (0.5 + Math.sin(G.time * 6) * 0.2); const g = c.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.8); g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, 'rgba(160,0,0,' + k + ')'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-    if (G.flash > 0) { c.globalAlpha = clamp(G.flash, 0, 0.7); c.fillStyle = G.flashCol; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+    if (G.flash > 0 && Settings.s.flashFx > 0) { c.globalAlpha = clamp(G.flash, 0, 0.7) * Settings.s.flashFx; c.fillStyle = G.flashCol; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
     if (p.veil > 0) { c.strokeStyle = 'rgba(150,200,255,0.5)'; c.lineWidth = 6; c.beginPath(); c.arc(W / 2, H / 2, H * 0.45, 0, TAU); c.stroke(); this.text('HOLLOW VEIL ' + p.veil.toFixed(1), W / 2, H - 150, '#9cf', 13, 'center'); }
     // damage direction indicators
     if (Settings.s.hurtDir) for (const h of G.hurtDirs) { const ra = angDiff(p.a, h.a) - Math.PI / 2; c.globalAlpha = h.t * 0.85; c.strokeStyle = '#ff2a2a'; c.lineWidth = h.big ? 10 : 6; c.beginPath(); c.arc(W / 2, H / 2, 150, ra - 0.32, ra + 0.32); c.stroke(); c.globalAlpha = 1; }
@@ -3884,21 +3894,21 @@ const HUD = {
     if (G.banner) {
       const B = G.banner; const a = clamp(B.t * 2, 0, 1); c.globalAlpha = a;
       c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(0, 150, W, 80); c.fillStyle = B.col; c.fillRect(0, 150, W, 2); c.fillRect(0, 228, W, 2);
-      this.text(B.text, W / 2, 196, B.col, B.text.length > 22 ? 30 : 38, 'center'); if (B.sub) this.text(B.sub, W / 2, 220, '#fff', 14, 'center');
+      this.text(B.text, W / 2, 196, B.col, B.text.length > 22 ? 30 : 38, 'center'); if (B.sub) this.text(B.sub, W / 2, 220, '#fff', Math.round(14 * Settings.s.hudText), 'center');
       c.globalAlpha = 1;
     }
     // ---- top: objective / boss bar / score ----
     if (G.bossBar && !G.bossBar.dead) { const b = G.bossBar; this.text(b.name + (b.def && b.def.title ? ' — ' + b.def.title : ''), W / 2, 28, '#f4a', 15, 'center'); this.bar(W / 2 - 280, 34, 560, 14, b.hp / b.maxHp, '#c1123a', '#200'); if (b.domain) this.text('DOMAIN ACTIVE', W / 2, 64, b.domain.def.color, 12, 'center'); if (Game.domainCasting && Game.domainCasting.a === b) this.text('CASTING DOMAIN — STAGGER TO INTERRUPT!', W / 2, 64, '#ff4', 13, 'center'); }
-    else if (G.objective) this.text(typeof G.objective === 'function' ? G.objective() : G.objective, W / 2, 26, '#fd6', 14, 'center');
+    else if (G.objective) this.text(typeof G.objective === 'function' ? G.objective() : G.objective, W / 2, 26, '#fd6', Math.round(14 * Settings.s.hudText), 'center');
     this.text('SCORE ' + G.score, W - 16, 26, '#fff', 15, 'right');
     this.text(fmtTime(G.run.time) + (G.mode && G.mode.info ? '  ' + G.mode.info() : ''), W - 16, 46, '#ccc', 13, 'right');
     if (p.combo > 1 && p.comboT > 0) this.text(p.combo + ' HIT COMBO', W - 16, 70, '#ffd84a', 16 + Math.min(10, p.combo), 'right');
     // messages
-    let my = 130; for (const m of G.msgs) { c.globalAlpha = clamp(m.t / m.max * 3, 0, 1); this.text(m.text, W / 2, my, m.col, 15, 'center'); my += 20; } c.globalAlpha = 1;
+    const ts = Settings.s.hudText; let my = 130; for (const m of G.msgs) { c.globalAlpha = clamp(m.t / m.max * 3, 0, 1); this.text(m.text, W / 2, my, m.col, Math.round(15 * ts), 'center'); my += Math.round(20 * ts); } c.globalAlpha = 1;
     // ---- bottom-left: portrait + bars ----
     const port = PORTRAIT[p.kit.id]; const py = H - 106;
     // damage-source readout: what has hurt you in the last few seconds
-    if (G.hurtLog) { let hy = py - 10; for (const e of G.hurtLog) { if (e.t <= 0) continue; c.globalAlpha = clamp(e.t, 0, 1); this.text('-' + Math.round(e.dmg) + '  ' + e.label, 14, hy, e.col, 13); hy -= 17; } c.globalAlpha = 1; }
+    if (G.hurtLog) { let hy = py - 10; for (const e of G.hurtLog) { if (e.t <= 0) continue; c.globalAlpha = clamp(e.t, 0, 1); this.text('-' + Math.round(e.dmg) + '  ' + e.label, 14, hy, e.col, Math.round(13 * Settings.s.hudText)); hy -= Math.round(17 * Settings.s.hudText); } c.globalAlpha = 1; }
     c.fillStyle = '#000'; c.fillRect(12, py - 2, 92, 92); if (port) { c.imageSmoothingEnabled = false; c.drawImage(port, 14, py, 88, 88); }
     this.text(p.kit.name.toUpperCase(), 112, py + 12, p.kit.vis.fx, 15);
     this.bar(112, py + 20, 230, 16, p.hp / p.maxHp, p.hp < p.maxHp * 0.3 ? '#ff2a2a' : '#d62040', '#2a0810', 'HP ' + Math.ceil(p.hp) + '/' + Math.round(p.maxHp), p.ghostHp / p.maxHp);
@@ -4648,6 +4658,9 @@ const UI = {
       body.append(el('h3', {}, 'Graphics'), pr, el('p', { class: 'hint' }, 'LOW is recommended for Chromebooks and older laptops.'), slider('Render width', 'renderW', 240, 800, 2, v => v + 'px (' + Math.round(v * 9 / 16) + 'p)'), slider('Field of view', 'fov', 55, 100, 1, v => v + '°'), slider('Particles', 'particles', 0, 1, 0.05, v => Math.round(v * 100) + '%'), fps,
         check('Automatic resolution scaling (recommended)', 'autoRes'), check('Textured floors', 'floorTex'), check('Dynamic lighting', 'lighting'), check('Sky panoramas', 'sky'), check('Show FPS / diagnostics', 'showFps'),
         el('h3', {}, 'Feedback'), slider('Screen shake', 'shake', 0, 1.5, 0.05, v => Math.round(v * 100) + '%'), slider('Damage screen effects', 'dmgFx', 0, 1, 0.05, v => v ? Math.round(v * 100) + '%' : 'Off'), check('Damage direction indicators', 'hurtDir'), check('Head bob', 'headBob'), check('Hit-stop', 'hitstop'), check('Damage numbers', 'dmgNumbers'), check('Crosshair', 'crosshair'), check('Minimap', 'minimap'),
+        el('h3', {}, 'Accessibility'), el('div', { class: 'row' }, this.btn('Reduce flashing & motion', () => { Object.assign(s, { flashFx: 0.2, dmgFx: 0.3, shake: 0, headBob: false, hitstop: false }); this.saveSettings(); rerender(); }, 'small')),
+        el('p', { class: 'hint' }, 'Turns screen flashes and damage effects down and switches off shake, head bob and hit-stop. Adjust each one below or under Feedback.'),
+        slider('Screen flashes', 'flashFx', 0, 1, 0.05, v => v ? Math.round(v * 100) + '%' : 'Off'), slider('HUD text size', 'hudText', 0.8, 1.5, 0.05, v => Math.round(v * 100) + '%'), check('Hazard floor patterns (colour-blind friendly)', 'hzPattern'),
         el('h3', {}, 'Audio'), slider('Master volume', 'master', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Effects', 'sfx', 0, 1, 0.05, v => Math.round(v * 100) + '%'), slider('Music', 'music', 0, 1, 0.05, v => Math.round(v * 100) + '%'),
         el('h3', {}, 'Controls'), slider('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), slider('Keyboard turn speed', 'keyTurn', 1, 8, 0.1, v => v.toFixed(1)));
       const tm = el('div', { class: 'row' }, el('b', {}, 'Touch controls: ')); for (const [v, l] of [['auto', 'AUTO'], ['on', 'ON'], ['off', 'OFF']]) tm.append(this.btn(l, () => { s.touchUi = v; this.saveSettings(); rerender(); }, 'small' + (s.touchUi === v ? ' on' : '')));

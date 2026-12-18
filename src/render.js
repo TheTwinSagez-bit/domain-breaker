@@ -91,6 +91,7 @@ const Render = {
     const [e1r, e1g, e1b] = env ? hexToRgb(env.color) : [0, 0, 0]; const [e2r, e2g, e2b] = env ? hexToRgb(env.color2) : [0, 0, 0];
     const tm = G.time;
     // hazards: damaging floors pulse so they read clearly at any preset; flat floors use each hazard's average colour
+    const hzPat = !!Settings.s.hzPattern;
     const hzMin = this.hzMin || (this.hzMin = new Float64Array(8)), hzFlat = this.hzFlat || (this.hzFlat = Render.hazardFlatColours());
     { const pulse = 0.6 + 0.22 * Math.sin(tm * 4); for (let k = 1; k < 8; k++) hzMin[k] = k === HZ.WATER ? 0 : pulse; hzMin[HZ.LAVA] = 0.85 + 0.15 * Math.sin(tm * 3); } // per-frame hazard glow floor
     // domain floor rings: precompute colour by squared distance (avoids sqrt+sin per pixel — big win on slow CPUs)
@@ -129,7 +130,15 @@ const Render = {
           else {
             let c2;
             if (flat) c2 = hz ? hzFlat[hz] : tex.data[2080]; else c2 = tex.data[((((fy - cyi) * 64) | 0) & 63) * 64 + ((((fx - cxi) * 64) | 0) & 63)];
-            const bb = hz ? Math.max(b, hzMin[hz]) : b;
+            let bb = hz ? Math.max(b, hzMin[hz]) : b;
+            if (hz && hzPat) { // accessibility: a distinct pattern per hazard so floors don't rely on colour alone
+              const u = fx - cxi, v = fy - cyi; let mark = false;
+              if (hz === HZ.LAVA) mark = ((u + v) * 3) % 1 < 0.28; // diagonal stripes
+              else if (hz === HZ.TOXIC) { const du = (u * 3) % 1 - 0.5, dv = (v * 3) % 1 - 0.5; mark = du * du + dv * dv < 0.07; } // dots
+              else if (hz === HZ.RAIL) mark = (v * 4) % 1 < 0.22; // bars
+              else if (hz === HZ.THORNS) { const a1 = u - v, a2 = u + v - 1; mark = (a1 < 0.09 && a1 > -0.09) || (a2 < 0.09 && a2 > -0.09); } // cross-hatch
+              if (mark) bb *= 0.25;
+            }
             const ibb = 1 - bb;
             col = ((255 << 24) | ((((c2 >> 16) & 255) * bb + fb * ibb) << 16) | ((((c2 >> 8) & 255) * bb + fg * ibb) << 8) | ((c2 & 255) * bb + fr * ibb)) >>> 0;
           }

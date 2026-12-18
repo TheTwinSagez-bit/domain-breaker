@@ -2,6 +2,9 @@
 
 ## Unreleased (v1.3.0 in development on `claude/stoic-pascal-zxjfw1`; not deployed)
 
+### Added
+- **Accessibility** section in Settings: **Screen flashes** (0–100%; full-screen flashes from domains, clashes, parries, hits), **HUD text size** (80–150%; messages, objective, banner subtitles, damage-source readout), **Hazard floor patterns** (lava stripes, toxic dots, live-rail bars, thorn cross-hatch, so hazards don't rely on colour alone), and a **Reduce flashing & motion** button (flashes 20%, damage effects 30%, shake/head bob/hit-stop off). All persist and are sanitised on load. No measurable render cost with patterns off (`tests/abbench.js`).
+
 ### Fixed
 - **B1** Dying in Endless Survival was recorded as a win. It now counts as a death (Deaths statistic) and not as a mastery win; the run still earns full XP and keeps its high-score entry; the results title uses a neutral gold style with "Play Again".
 - **B2** Touch players were shown keyboard keys. The Training objective, the domain-clash prompt, the sure-hit warning and the Training-panel domain test now name the on-screen buttons (`☰`, `DOMAIN`, `GRD`, "TAP") while touch controls are in use (`actLabel()` in `config.js`).
@@ -13,9 +16,10 @@
 - Notices had no width limit and could cover the Settings **Back** button during a run; they are now at most 420 px wide, and sit bottom-right while a pause/results menu is open.
 
 ### Tests
+- New `tests/a11y.js` (10 checks) in run-all, both workflows and the cross-browser job.
 - New cross-browser CI job: smoke, save, settings, combat, ui and fixes on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).
 - GitHub Actions moved to `actions/checkout@v5` / `actions/setup-node@v5` (Node 24 runtime).
-- New `tests/fixes.js` (22 checks) in run-all and both workflows.
+- New `tests/fixes.js` (23 checks) in run-all and both workflows.
 
 ## 1.2.0 — 2026-12-14 (production)
 **Released to production 2026-12-14 18:28 UTC**: PR #1, merge commit `0cbde4a`, *Deploy to GitHub Pages* run 49360165568 (all tests and deploy green). Tag `v1.2.0` → `0cbde4a` (to be created by the owner; see DEPLOYMENT.md). Known issues: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

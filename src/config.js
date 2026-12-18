@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS = {
   fov: 70, sens: 1.0, keyTurn: 3.4, master: 0.8, sfx: 0.85, music: 0.45, shake: 1.0, showFps: false,
   dmgNumbers: true, crosshair: true, minimap: true, difficulty: 'normal', headBob: true, hitstop: true, autoRes: true,
   dmgFx: 1.0, hurtDir: true, settingsVer: 2,
+  flashFx: 1.0, hudText: 1.0, hzPattern: false, // v1.3 accessibility: full-screen flash intensity, HUD message text size, patterned hazard floors
   touchUi: 'auto', touchSens: 1.0, touchSize: 1.0, // touch controls: auto-detect / on / off, look speed, button size // v1.2: damage screen-effect intensity (0 = off), directional damage indicators
   keys: null,
 };
@@ -35,7 +36,7 @@ const Settings = {
     // v1.1 -> v1.2: keyboard turning was too slow; move players still on the old default to the new one
     if (!(saved.settingsVer >= 2) && saved.keyTurn === 2.6) this.s.keyTurn = DEFAULT_SETTINGS.keyTurn;
     if (!['auto', 'on', 'off'].includes(this.s.touchUi)) this.s.touchUi = 'auto'; this.s.touchSens = clamp(this.s.touchSens, 0.3, 3); this.s.touchSize = clamp(this.s.touchSize, 0.7, 1.4);
-    this.s.keyTurn = clamp(this.s.keyTurn, 1, 8); this.s.dmgFx = clamp(this.s.dmgFx, 0, 1); this.s.settingsVer = 2;
+    this.s.keyTurn = clamp(this.s.keyTurn, 1, 8); this.s.dmgFx = clamp(this.s.dmgFx, 0, 1); this.s.flashFx = clamp(this.s.flashFx, 0, 1); this.s.hudText = clamp(this.s.hudText, 0.8, 1.5); this.s.settingsVer = 2;
   },
   // key bindings: keep only valid saved codes per known action; missing/malformed/outdated entries use DEFAULT_KEYS
   sanitizeKeys(keys) {

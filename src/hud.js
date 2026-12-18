@@ -53,7 +53,7 @@ const HUD = {
     }
     // ---- vignettes ----
     if (p.hp < p.maxHp * 0.3 && !p.dead) { const k = (1 - p.hp / (p.maxHp * 0.3)) * (0.5 + Math.sin(G.time * 6) * 0.2); const g = c.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.8); g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, 'rgba(160,0,0,' + k + ')'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-    if (G.flash > 0) { c.globalAlpha = clamp(G.flash, 0, 0.7); c.fillStyle = G.flashCol; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+    if (G.flash > 0 && Settings.s.flashFx > 0) { c.globalAlpha = clamp(G.flash, 0, 0.7) * Settings.s.flashFx; c.fillStyle = G.flashCol; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
     if (p.veil > 0) { c.strokeStyle = 'rgba(150,200,255,0.5)'; c.lineWidth = 6; c.beginPath(); c.arc(W / 2, H / 2, H * 0.45, 0, TAU); c.stroke(); this.text('HOLLOW VEIL ' + p.veil.toFixed(1), W / 2, H - 150, '#9cf', 13, 'center'); }
     // damage direction indicators
     if (Settings.s.hurtDir) for (const h of G.hurtDirs) { const ra = angDiff(p.a, h.a) - Math.PI / 2; c.globalAlpha = h.t * 0.85; c.strokeStyle = '#ff2a2a'; c.lineWidth = h.big ? 10 : 6; c.beginPath(); c.arc(W / 2, H / 2, 150, ra - 0.32, ra + 0.32); c.stroke(); c.globalAlpha = 1; }
@@ -73,21 +73,21 @@ const HUD = {
     if (G.banner) {
       const B = G.banner; const a = clamp(B.t * 2, 0, 1); c.globalAlpha = a;
       c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(0, 150, W, 80); c.fillStyle = B.col; c.fillRect(0, 150, W, 2); c.fillRect(0, 228, W, 2);
-      this.text(B.text, W / 2, 196, B.col, B.text.length > 22 ? 30 : 38, 'center'); if (B.sub) this.text(B.sub, W / 2, 220, '#fff', 14, 'center');
+      this.text(B.text, W / 2, 196, B.col, B.text.length > 22 ? 30 : 38, 'center'); if (B.sub) this.text(B.sub, W / 2, 220, '#fff', Math.round(14 * Settings.s.hudText), 'center');
       c.globalAlpha = 1;
     }
     // ---- top: objective / boss bar / score ----
     if (G.bossBar && !G.bossBar.dead) { const b = G.bossBar; this.text(b.name + (b.def && b.def.title ? ' — ' + b.def.title : ''), W / 2, 28, '#f4a', 15, 'center'); this.bar(W / 2 - 280, 34, 560, 14, b.hp / b.maxHp, '#c1123a', '#200'); if (b.domain) this.text('DOMAIN ACTIVE', W / 2, 64, b.domain.def.color, 12, 'center'); if (Game.domainCasting && Game.domainCasting.a === b) this.text('CASTING DOMAIN — STAGGER TO INTERRUPT!', W / 2, 64, '#ff4', 13, 'center'); }
-    else if (G.objective) this.text(typeof G.objective === 'function' ? G.objective() : G.objective, W / 2, 26, '#fd6', 14, 'center');
+    else if (G.objective) this.text(typeof G.objective === 'function' ? G.objective() : G.objective, W / 2, 26, '#fd6', Math.round(14 * Settings.s.hudText), 'center');
     this.text('SCORE ' + G.score, W - 16, 26, '#fff', 15, 'right');
     this.text(fmtTime(G.run.time) + (G.mode && G.mode.info ? '  ' + G.mode.info() : ''), W - 16, 46, '#ccc', 13, 'right');
     if (p.combo > 1 && p.comboT > 0) this.text(p.combo + ' HIT COMBO', W - 16, 70, '#ffd84a', 16 + Math.min(10, p.combo), 'right');
     // messages
-    let my = 130; for (const m of G.msgs) { c.globalAlpha = clamp(m.t / m.max * 3, 0, 1); this.text(m.text, W / 2, my, m.col, 15, 'center'); my += 20; } c.globalAlpha = 1;
+    const ts = Settings.s.hudText; let my = 130; for (const m of G.msgs) { c.globalAlpha = clamp(m.t / m.max * 3, 0, 1); this.text(m.text, W / 2, my, m.col, Math.round(15 * ts), 'center'); my += Math.round(20 * ts); } c.globalAlpha = 1;
     // ---- bottom-left: portrait + bars ----
     const port = PORTRAIT[p.kit.id]; const py = H - 106;
     // damage-source readout: what has hurt you in the last few seconds
-    if (G.hurtLog) { let hy = py - 10; for (const e of G.hurtLog) { if (e.t <= 0) continue; c.globalAlpha = clamp(e.t, 0, 1); this.text('-' + Math.round(e.dmg) + '  ' + e.label, 14, hy, e.col, 13); hy -= 17; } c.globalAlpha = 1; }
+    if (G.hurtLog) { let hy = py - 10; for (const e of G.hurtLog) { if (e.t <= 0) continue; c.globalAlpha = clamp(e.t, 0, 1); this.text('-' + Math.round(e.dmg) + '  ' + e.label, 14, hy, e.col, Math.round(13 * Settings.s.hudText)); hy -= Math.round(17 * Settings.s.hudText); } c.globalAlpha = 1; }
     c.fillStyle = '#000'; c.fillRect(12, py - 2, 92, 92); if (port) { c.imageSmoothingEnabled = false; c.drawImage(port, 14, py, 88, 88); }
     this.text(p.kit.name.toUpperCase(), 112, py + 12, p.kit.vis.fx, 15);
     this.bar(112, py + 20, 230, 16, p.hp / p.maxHp, p.hp < p.maxHp * 0.3 ? '#ff2a2a' : '#d62040', '#2a0810', 'HP ' + Math.ceil(p.hp) + '/' + Math.round(p.maxHp), p.ghostHp / p.maxHp);
