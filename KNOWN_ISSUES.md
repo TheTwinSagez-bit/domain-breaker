@@ -34,10 +34,10 @@ B1–B5 are **fixed on the development branch** (v1.3.0, not yet deployed; regre
 - **Survival late waves:** summoner curses (Brood) keep spawning, so later waves can hold 70+ live enemies (soak test, wave 8). JS cost stayed ~2 ms/frame on Low in the container, but this is the scene most likely to drop below 30 FPS on a low-spec Chromebook.
 - **Low preset + active domain** was 0.64 → 0.73 ms/frame in the A/B benchmark: within noise (±15 %) but the only figure that did not improve.
 - **File size** grew 5.6 % (445 → 470 KB raw, 131 → 139 KB gzip) in v1.2.0; still a single file with no dependencies.
-- The soak test's autopilot never expands a domain, so long sessions with many domains are covered only by the shorter smoke test.
+- ~~The soak test's autopilot never expands a domain~~ — corrected on the dev branch: it does (about once a simulated minute; the per-minute snapshot just rarely caught one active). The soak now reports `domainsUsed` and fails if none was expanded.
 
 ## Tooling / CI
-- GitHub Actions warns that `actions/checkout@v4`, `setup-node@v4`, `configure-pages@v5`, `upload-artifact@v4` (via upload-pages-artifact) and `deploy-pages@v4` target the deprecated **Node.js 20** runtime (currently forced onto Node 24). Update to the next major versions before GitHub removes Node 20; the deploy will fail when that happens.
+- *(dev branch: `checkout` and `setup-node` moved to v5, which removed the warnings from CI runs; the Pages actions are re-checked on the next deploy.)* GitHub Actions warns that `actions/checkout@v4`, `setup-node@v4`, `configure-pages@v5`, `upload-artifact@v4` (via upload-pages-artifact) and `deploy-pages@v4` target the deprecated **Node.js 20** runtime (currently forced onto Node 24). Update to the next major versions before GitHub removes Node 20; the deploy will fail when that happens.
 - Node prints `punycode` / `url.parse()` deprecation warnings during tests (from dependencies; harmless).
-- Headless-browser timing: pause-menu clicks must use coordinates (`tests/ui.js`, `tests/input.js`); a `locator.click` there was flaky in CI. Tests are stable now (3 consecutive green runs) but this is the most likely place for a future flake.
-- Release tags `v1.1.0` and `v1.2.0` could not be created by the automated session (see DEPLOYMENT.md → *Creating the release tags*).
+- Headless-browser timing: pause-menu clicks must use coordinates (`tests/ui.js`, `tests/input.js`). *(dev branch: the intermittent `ui.js`/`input.js` Resume failures were traced to a real bug — a mouse capture granted just after pausing kept the cursor captured on the pause menu — and fixed; `touch.js` now reports and retries a missed splash tap.)*
+- Release tags `v1.1.0` and `v1.2.0` could not be created by the automated session (see DEPLOYMENT.md → *Creating the release tags*). From v1.3.0 the deploy workflow creates the tag itself.

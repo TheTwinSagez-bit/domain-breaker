@@ -22,7 +22,7 @@ const MIN = +process.argv[2] || 10, PRESET = process.argv[3] || 'low';
       }
       if (window.gc) window.gc();
       const heap = performance.memory ? +(performance.memory.usedJSHeapSize / 1048576).toFixed(1) : null;
-      return { minute: minute + 1, heapMB: heap, msPerFrame: +(ms / 3600).toFixed(2), worstMs: +worst.toFixed(1), wave: G.mode.wave, actors: G.actors.length, live: G.actors.filter(a => !a.dead).length, parts: G.parts.length, projs: G.projs.length, zones: G.zones.length, timers: G.timers.length, floats: G.floats.length, lights: G.lights.length, domains: G.domains.length, msgs: G.msgs.length, time: +G.time.toFixed(0), hitstop: +(G.hitstop || 0).toFixed(2), slowmo: G.slowmo, uiOpen: G.uiOpen, paused: G.paused, state: G.mode.state, pcast: !!p.casting, px: +p.x.toFixed(1), hurtDirs: G.hurtDirs.length, hurtLog: G.hurtLog.length, over: G.over, errors: Main.errors.length };
+      return { minute: minute + 1, heapMB: heap, msPerFrame: +(ms / 3600).toFixed(2), worstMs: +worst.toFixed(1), wave: G.mode.wave, actors: G.actors.length, live: G.actors.filter(a => !a.dead).length, parts: G.parts.length, projs: G.projs.length, zones: G.zones.length, timers: G.timers.length, floats: G.floats.length, lights: G.lights.length, domains: G.domains.length, domainsUsed: G.run.domains, msgs: G.msgs.length, time: +G.time.toFixed(0), hitstop: +(G.hitstop || 0).toFixed(2), slowmo: G.slowmo, uiOpen: G.uiOpen, paused: G.paused, state: G.mode.state, pcast: !!p.casting, px: +p.x.toFixed(1), hurtDirs: G.hurtDirs.length, hurtLog: G.hurtLog.length, over: G.over, errors: Main.errors.length };
     }, m);
     console.log(JSON.stringify(row)); await pg.evaluate(r => window.__rows.push(r), row);
     if (row.over) break;
@@ -31,7 +31,8 @@ const MIN = +process.argv[2] || 10, PRESET = process.argv[3] || 'low';
   const first = rows[Math.min(1, rows.length - 1)], last = rows[rows.length - 1];
   const heapGrowth = first.heapMB ? (last.heapMB - first.heapMB) / first.heapMB : 0;
   const bounded = rows.every(r => r.msgs <= 5 && r.hurtDirs <= 6 && r.hurtLog <= 3 && r.parts < 4000 && r.floats < 500 && r.timers < 500 && r.actors < 400);
-  const ok = !errors.length && !last.errors && heapGrowth < 0.35 && bounded && last.msPerFrame < Math.max(4, first.msPerFrame * 3);
-  console.log({ minutes: rows.length, heapFirstMB: first.heapMB, heapLastMB: last.heapMB, heapGrowth: +(heapGrowth * 100).toFixed(1) + '%', msFirst: first.msPerFrame, msLast: last.msPerFrame, bounded, pageErrors: errors.slice(0, 3), ok });
+  const usedDomains = last.domainsUsed > 0 || rows.length < 2; // the autopilot expands its domain about once a minute: domain rendering is part of the soak
+  const ok = !errors.length && !last.errors && heapGrowth < 0.35 && bounded && usedDomains && last.msPerFrame < Math.max(4, first.msPerFrame * 3);
+  console.log({ minutes: rows.length, heapFirstMB: first.heapMB, heapLastMB: last.heapMB, heapGrowth: +(heapGrowth * 100).toFixed(1) + '%', msFirst: first.msPerFrame, msLast: last.msPerFrame, bounded, domainsUsed: last.domainsUsed, pageErrors: errors.slice(0, 3), ok });
   await b.close(); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
