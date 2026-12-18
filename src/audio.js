@@ -20,7 +20,7 @@ const Audio = {
       window.addEventListener('pagehide', () => { this.off = true; }); window.addEventListener('pageshow', () => { this.off = false; });
     } catch (e) { this.ok = false; }
   },
-  resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+  resume() { if (this.ctx && this.ctx.state === 'suspended') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => { }); } },
   applyVolume() {
     if (!this.ok) return;
     const s = Settings.s;

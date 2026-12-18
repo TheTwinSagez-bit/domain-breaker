@@ -158,7 +158,7 @@ body.touchgame .clickhint { bottom: auto; top: 58px; }
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"890b62f","date":"2026-12-18"};
+const BUILD_INFO = {"commit":"2c964b8","date":"2026-12-18"};
 
 // ---- util.js ----
 'use strict';
@@ -482,7 +482,7 @@ const Audio = {
       window.addEventListener('pagehide', () => { this.off = true; }); window.addEventListener('pageshow', () => { this.off = false; });
     } catch (e) { this.ok = false; }
   },
-  resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+  resume() { if (this.ctx && this.ctx.state === 'suspended') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => { }); } },
   applyVolume() {
     if (!this.ok) return;
     const s = Settings.s;
