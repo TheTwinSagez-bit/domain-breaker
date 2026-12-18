@@ -1,6 +1,6 @@
 // ===== audio.js — procedural Web Audio SFX + music (no external assets) =====
 const Audio = {
-  ctx: null, master: null, sfxBus: null, musBus: null, noiseBuf: null, ok: false, last: {}, voices: 0, ends: [], CAP: 28, HARD_CAP: 44, dropped: 0,
+  ctx: null, master: null, sfxBus: null, musBus: null, noiseBuf: null, ok: false, off: false, last: {}, voices: 0, ends: [], CAP: 28, HARD_CAP: 44, dropped: 0,
   init() {
     if (this.ctx) return;
     try {
@@ -16,6 +16,8 @@ const Audio = {
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.ok = true; this.applyVolume();
+      // Firefox throws InvalidStateError ("Navigated away from page") when nodes are created while the page unloads: go quiet
+      window.addEventListener('pagehide', () => { this.off = true; }); window.addEventListener('pageshow', () => { this.off = false; });
     } catch (e) { this.ok = false; }
   },
   resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
@@ -47,7 +49,7 @@ const Audio = {
   },
   // name, pitch multiplier, volume, optional world position
   play(name, p = 1, v = 1, x, y) {
-    if (!this.ok || this.ctx.state !== 'running') return;
+    if (!this.ok || this.off || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     if (this.last[name] && now - this.last[name] < 0.03) return; // de-dupe spam
     this.last[name] = now;
@@ -143,7 +145,7 @@ const Music = {
   stop() { this.theme = null; },
   mtof: m => 440 * Math.pow(2, (m - 69) / 12),
   tick() {
-    if (!this.theme || !Audio.ok || Audio.ctx.state !== 'running') return;
+    if (!this.theme || !Audio.ok || Audio.off || Audio.ctx.state !== 'running') return;
     const T = MUSIC_THEMES[this.override || this.theme]; if (!T) return;
     const spb = 60 / T.bpm / 4; const A = Audio; const bus = A.musBus;
     while (this.next < A.ctx.currentTime + 0.25) {

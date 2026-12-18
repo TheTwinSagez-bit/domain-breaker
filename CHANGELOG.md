@@ -7,6 +7,7 @@
 - **Accessibility** section in Settings: **Screen flashes** (0–100%; full-screen flashes from domains, clashes, parries, hits), **HUD text size** (80–150%; messages, objective, banner subtitles, damage-source readout), **Hazard floor patterns** (lava stripes, toxic dots, live-rail bars, thorn cross-hatch, so hazards don't rely on colour alone), and a **Reduce flashing & motion** button (flashes 20%, damage effects 30%, shake/head bob/hit-stop off). All persist and are sanitised on load. No measurable render cost with patterns off (`tests/abbench.js`).
 
 ### Fixed
+- Firefox: music and sound effects could throw `InvalidStateError: Navigated away from page` while the page was reloading or closing (new audio nodes on a page being unloaded). Audio now goes quiet on `pagehide` and resumes on `pageshow`.
 - Touch: the page no longer tries to cancel touch moves that can't be cancelled (Chrome logged an intervention warning for each during scrolls).
 - **B7:** a key rebind started in Settings stayed armed after leaving the screen without pressing a key; the next key pressed (even in a run) was silently rebound and the game threw an error that could blank the menu. Leaving or redrawing any screen now cancels a pending key or controller rebind. Found by the new monkey test; regression test in `tests/fixes.js`.
 - Controller (branch-only): holding MENU for more than a frame while moving could pause and immediately resume; a pending controller rebind survived leaving Settings and captured the next in-game button. Both fixed with tests.

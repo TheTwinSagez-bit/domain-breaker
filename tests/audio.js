@@ -93,6 +93,11 @@ const musicLit = [...new Set([...src.matchAll(/Music\.(?:play\(|override = )'([A
     check('finished voices are released (count drops once the burst has played out)', cap.after < 10, cap);
   }
 
+  const unload = await pg.evaluate(() => { Audio.init(); if (!Audio.ok || Audio.ctx.state !== 'running') return { skipped: true };
+    const made = () => Audio.ends.length; Audio.ends.length = 0; window.dispatchEvent(new Event('pagehide')); Audio.last = {}; Audio.play('select');
+    Music.theme = 'menu'; Music.next = 0; const mt = Music.tick.bind(Music); let musicNodes = 0; const ot = Audio.tone; Audio.tone = function () { musicNodes++; return ot.apply(this, arguments); }; mt(); Audio.tone = ot;
+    const o = { offSfx: made(), offMusic: musicNodes }; window.dispatchEvent(new Event('pageshow')); Audio.last = {}; Audio.play('select'); o.onSfx = made(); Music.theme = null; return o; });
+  if (!unload.skipped) check('audio goes quiet while the page unloads (Firefox throws on new nodes) and resumes on pageshow', unload.offSfx === 0 && unload.offMusic === 0 && unload.onSfx > 0, unload);
   check('no page errors', !errors.length, errors.slice(0, 3));
   const fail = results.filter(x => !x.ok).length; console.log(`\naudio: ${results.length - fail}/${results.length} passed`);
   await b.close(); process.exit(fail ? 1 : 0);
