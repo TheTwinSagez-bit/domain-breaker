@@ -44,7 +44,8 @@
 - New `tests/audio.js` (12 checks): first automated audio coverage, in run-all, both workflows and the cross-browser job.
 - New `tests/gamepad.js` (31 checks, mocked `navigator.getGamepads`) in run-all, both workflows and the cross-browser job.
 - New `tests/a11y.js` (10 checks) in run-all, both workflows and the cross-browser job.
-- New cross-browser CI job: smoke, save, settings, combat, ui, fixes, a11y, gamepad and audio on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).
+- New `tests/touch-engines.js` (11 checks): touch play by taps and touch pointers on Chromium and on WebKit (CI's stand-in for iOS Safari), in run-all, both workflows and the cross-browser job.
+- New cross-browser CI job: smoke, save, settings, combat, ui, fixes, a11y, gamepad, audio and touch-engines on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).
 - Deploy workflow: new `tag-release` job creates the `v<VERSION>` tag on the deployed commit when a push to `main` changes `VERSION` (never on docs-only merges, never moves a tag).
 - GitHub Actions moved to `actions/checkout@v5` / `actions/setup-node@v5` (Node 24 runtime).
 - New `tests/fixes.js` (33 checks) in run-all and both workflows.

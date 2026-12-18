@@ -60,7 +60,7 @@ Theme: **verify, harden and polish what exists** (driven by the v1.2.0 acceptanc
 | 4 Low-end performance | 🟡 stable object shapes (fewer V8 deopts), per-column domain-wall allocation removed, shape guard in the soak, first-domain stall roughly halved (run-start warm-up), sound voice cap. Real-device FPS still needed; Brood cap still needs decision (c) |
 | 5 Gamepad | 🟡 implemented and tested with a mocked controller (`tests/gamepad.js`); needs a real-controller test |
 | 6 Accessibility | ✅ screen-flash intensity, HUD text size, hazard floor patterns, Reduce flashing & motion (`tests/a11y.js`) |
-| 7 Firefox & Safari in CI | ✅ cross-browser job: smoke, save, settings, combat, ui, fixes, a11y, gamepad, audio on Firefox and WebKit |
+| 7 Firefox & Safari in CI | ✅ cross-browser job: smoke, save, settings, combat, ui, fixes, a11y, gamepad, audio, touch-engines on Firefox and WebKit (touch on WebKit only: Firefox has no touch emulation; multi-touch `tests/touch.js` stays Chromium-only, it needs CDP) |
 | 8 Release v1.3.0 | ⬜ not started (version bump, PR and deploy need the owner's approval) |
 
 **Decisions needed from the owner before starting:** (a) which acceptance failures are in scope; (b) the reference low-end device and FPS target; (c) whether Brood spawn caps (a gameplay/balance change) are acceptable; (d) whether gamepad is wanted in 1.3 or later; (e) timing of the separate character-name / IP review, which must happen before any wider public promotion.
