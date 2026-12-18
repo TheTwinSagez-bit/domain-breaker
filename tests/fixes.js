@@ -163,6 +163,15 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
     check('B9 the tap that dismisses the splash does not press the title button under it', !b9.splash && b9.stack === 1 && b9.train && !b9.active, b9);
     await tp.touchscreen.tap(tb.x, tb.y); await tp.waitForTimeout(300);
     check('B9 a quick second tap on the title works', await tp.evaluate(() => UI.stack.length > 1 || Game.active));
+    // a long press on the splash (released after 1.2 s) must not fall through either
+    await tp.reload(); await ready(tp);
+    const tb2 = await tp.evaluate(() => { const b = [...document.querySelectorAll('#ui button')].find(x => /^Training/.test(x.textContent)); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    if (!process.env.DB_BROWSER || process.env.DB_BROWSER === 'chromium') {
+      const cdp = await tc.newCDPSession(tp); const pt = { x: tb2.x, y: tb2.y, id: 1 };
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt] }); await tp.waitForTimeout(1200);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await tp.waitForTimeout(300);
+      check('B9 a long press on the splash does not press the title button either', await tp.evaluate(() => UI.stack.length === 1 && !Game.active && [...document.querySelectorAll('#ui button')].some(x => /^Training/.test(x.textContent))));
+    }
     await tc.close();
   }
 

@@ -43,10 +43,12 @@ const UI = {
     };
     // the splash stops catching the pointer as soon as it is pressed, so the click that ends the same tap / mouse click would
     // land on the title button underneath (it opened a random menu): swallow that one click
-    // (some browsers send no click for it: a new press, or 800 ms, also ends the guard so a real tap is never eaten)
-    const unguard = () => { window.removeEventListener('click', swallow, true); window.removeEventListener('pointerdown', unguard, true); };
+    // (some browsers send no click for it: a new press, or 400 ms after the release, also ends the guard so a real tap is never
+    // eaten; timed from the release so a long press is still covered, with a 10 s cap if no release ever arrives)
+    const unguard = () => { window.removeEventListener('click', swallow, true); window.removeEventListener('pointerdown', unguard, true); window.removeEventListener('pointerup', onUp, true); };
     const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); unguard(); };
-    const onDown = e => { if (e.target.closest && e.target.closest('.standalone, .standalone-link')) return; window.addEventListener('click', swallow, true); setTimeout(() => window.addEventListener('pointerdown', unguard, true), 0); setTimeout(unguard, 800); go(e); };
+    const onUp = () => { window.removeEventListener('pointerup', onUp, true); setTimeout(unguard, 400); };
+    const onDown = e => { if (e.target.closest && e.target.closest('.standalone, .standalone-link')) return; window.addEventListener('click', swallow, true); window.addEventListener('pointerup', onUp, true); setTimeout(() => window.addEventListener('pointerdown', unguard, true), 0); setTimeout(unguard, 10000); go(e); };
     sp.addEventListener('pointerdown', onDown); window.addEventListener('keydown', go, true);
     document.body.classList.add('presplash'); document.body.append(sp);
   },

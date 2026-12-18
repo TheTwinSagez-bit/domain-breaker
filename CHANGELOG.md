@@ -55,7 +55,7 @@
 - New cross-browser CI job: smoke, save, settings, combat, ui, fixes, a11y, gamepad, audio and touch-engines on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).
 - Deploy workflow: new `tag-release` job creates the `v<VERSION>` tag on the deployed commit when a push to `main` changes `VERSION` (never on docs-only merges, never moves a tag).
 - GitHub Actions moved to `actions/checkout@v5` / `actions/setup-node@v5` (Node 24 runtime).
-- New `tests/fixes.js` (37 checks) in run-all and both workflows.
+- New `tests/fixes.js` (38 checks) in run-all and both workflows.
 
 ## 1.2.0 — 2026-12-14 (production)
 **Released to production 2026-12-14 18:28 UTC**: PR #1, merge commit `0cbde4a`, *Deploy to GitHub Pages* run 49360165568 (all tests and deploy green). Tag `v1.2.0` → `0cbde4a` (to be created by the owner; see DEPLOYMENT.md). Known issues: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
