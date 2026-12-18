@@ -40,17 +40,18 @@ Domain Breaker: a single-file, offline, browser FPS (software raycaster) with 30
 Append an object to `CHARACTERS` in `characters.js` (copy an existing one): `id, name, title, role, diff, desc, lore, stats, vis, strengths, weaknesses, unlock, primary, secondary, q, e, r, g, passive, domain` (+ optional `init(a)` for per-fighter `a.data` state). Use `AB.*` primitives. Then build, run `node tests/smoke.js` (it automatically covers every entry in `CHARACTERS`), and regenerate CHARACTERS.md.
 
 ## Testing
-`bash tests/run-all.sh` (build + site + smoke + campaign + download + save + settings + combat + ui + touch + qa + soak + input + embed). See TESTING.md. `tests/sim.js` runs deterministic stepped simulations for balance work, e.g.
+`bash tests/run-all.sh` (build + site + smoke + campaign + download + save + settings + combat + ui + touch + qa + fixes + a11y + gamepad + audio + compat + monkey (desktop + touch) + soak + input + embed; CI also runs eight suites on Firefox and WebKit with `DB_BROWSER`). See TESTING.md. `tests/sim.js` runs deterministic stepped simulations for balance work, e.g.
 `node tests/sim.js "Modes.start(DuelMode('jojo','master'),'kusuna',{diff:'normal'})" 3000 "AUTO()" "Game.player.hp+' '+Game.mode.opp.hp" 300`.
 Headless frame rate is meaningless in the container (software compositing); measure JS cost by timing `Render.frame`/`Main.update` directly — compare builds with `node tests/abbench.js <a.html> <b.html>` (interleaved, far less noisy than separate runs). `tests/dmgsources.js` breaks down damage taken per source in a chapter.
 Stepped simulations: headless focus/pointer-lock events can set `Game.paused`; long sims should clear it each frame (see `tests/soak.js`). Click pause-menu buttons by coordinates (`boundingBox` + `mouse.click`), not `locator.click`.
 
 ## Continuation notes (for the next session)
 Everything in the original directive is implemented and tested except what ROADMAP.md marks 🟡/⬜. Highest-value next steps:
-0. Human verification of v1.2.0 with ACCEPTANCE_TESTING.md; triage results into KNOWN_ISSUES.md. The proposed v1.3.0 plan is in ROADMAP.md: **do not start it without the owner's approval**. Never merge to `main` without the owner's approval.
-   Release tags `v1.1.0` (`8a46f0e`) and `v1.2.0` (`0cbde4a`) must be created by the owner: automated sessions are refused tag pushes and the Releases API. Rollback steps: DEPLOYMENT.md.
+0. **v1.3.0 work is on `claude/stoic-pascal-zxjfw1`, not deployed** (owner said to continue development following ROADMAP.md). Done there: B1–B7 fixes, controller support (`gamepad.js`), accessibility settings, audio voice cap, first-domain stall reduction, Firefox/WebKit CI, audio / compat / monkey tests, `releases/DomainBreaker-v1.2.0.html` rollback snapshot. See CHANGELOG → Unreleased and the ROADMAP progress table. Releasing needs the owner: bump `VERSION`, PR to `main` (only when asked), merge only with approval; the deploy then tags `v1.3.0` itself.
+   Owner tasks still open: acceptance testing (ACCEPTANCE_TESTING.md, incl. section 9 for v1.3), a real controller, tags `v1.1.0` (`8a46f0e`) / `v1.2.0` (`0cbde4a`) (automated sessions are refused tag pushes), decisions on Brood spawn caps and provisional names. Rollback steps: DEPLOYMENT.md.
 1. Human playtest notes → balance (per-fighter damage numbers live in `characters.js`; enemy stats in `enemies.js`; global sorc-vs-sorc scale in `hit()` in `world.js`).
-2. Real-hardware performance pass on a Chromebook (Low preset). Hot path: `Render.frame` floor casting.
+2. Real-hardware performance pass on a Chromebook (Low preset). JS is ~1–2 ms/frame in the container; the rest is canvas/compositing, which only real devices can measure. Keep object shapes stable (the soak test fails if properties are added mid-run).
 3. Replace provisional fighter names before any public release (data-only change).
-4. Real-device checks for touch controls (iOS Safari, Android Chrome); optional gamepad support (Input layer in `config.js`).
+4. Real-device checks for touch controls (iOS Safari, Android Chrome) and controllers (Xbox / PlayStation).
+5. Editing hazard seen three times: an inline `//` comment added mid-line swallowed the code after it (one reached production as B6). Put comments on their own line or use `/* */`; the build only catches it when the result is a syntax error.
 Commit on `claude/stoic-pascal-zxjfw1`; do not open a PR unless asked.
