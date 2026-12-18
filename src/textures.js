@@ -4,7 +4,8 @@ const TEX = [];   // index -> {data:Uint32Array, avg}
 const TEXID = {}; // name -> index
 const FLOORTEX = {}; // name -> tex
 const SKY = {};
-function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+// generator canvases are read back with getImageData: keep them CPU-side (Chrome warns, and GPU readbacks are slow)
+function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c; }
 function texFromCanvas(c) {
   const g = c.getContext('2d'); const d = g.getImageData(0, 0, c.width, c.height);
   return { w: c.width, h: c.height, data: new Uint32Array(d.data.buffer.slice(0)) };

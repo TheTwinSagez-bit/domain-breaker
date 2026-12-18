@@ -7,9 +7,15 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 720 } }); const pg = await ctx.newPage();
   const errors = []; pg.on('pageerror', e => errors.push(String(e)));
+  const canvasWarn = []; pg.on('console', m => { if (/willReadFrequently|readback/i.test(m.text())) canvasWarn.push(m.text().slice(0, 120)); });
   await pg.goto(url); await ready(pg);
   await pg.evaluate(() => { Progress.reset(); Settings.init(null); UI.saveSettings(); });
   await pg.click('#splash').catch(() => { });
+
+  // generator canvases are created with willReadFrequently (Chrome warned about repeated getImageData readbacks; loads faster)
+  await pg.evaluate(() => { Main.loop = () => { }; Modes.start(TrainingMode(), 'kusuna', { diff: 'normal' }); Game.uiOpen = false; for (let i = 0; i < 30; i++) Main.frame(1 / 60); Game.active = false; });
+  await pg.waitForTimeout(200);
+  check('no Canvas2D readback warning while loading and playing', canvasWarn.length === 0, { warnings: canvasWarn.length, first: canvasWarn[0] });
 
   // ---- B1: dying in Survival is a death, not a win; full XP kept; neutral results style ----
   await pg.evaluate(() => { Main.loop = () => { }; Modes.start(SurvivalMode(), 'jojo', {}); Game.uiOpen = false; });

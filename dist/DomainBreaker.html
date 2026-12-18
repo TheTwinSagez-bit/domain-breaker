@@ -158,7 +158,7 @@ body.touchgame .clickhint { bottom: auto; top: 58px; }
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"d17ba80","date":"2026-12-18"};
+const BUILD_INFO = {"commit":"d111ba9","date":"2026-12-18"};
 
 // ---- util.js ----
 'use strict';
@@ -640,7 +640,8 @@ const TEX = [];   // index -> {data:Uint32Array, avg}
 const TEXID = {}; // name -> index
 const FLOORTEX = {}; // name -> tex
 const SKY = {};
-function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+// generator canvases are read back with getImageData: keep them CPU-side (Chrome warns, and GPU readbacks are slow)
+function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c; }
 function texFromCanvas(c) {
   const g = c.getContext('2d'); const d = g.getImageData(0, 0, c.width, c.height);
   return { w: c.width, h: c.height, data: new Uint32Array(d.data.buffer.slice(0)) };

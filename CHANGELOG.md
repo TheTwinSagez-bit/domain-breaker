@@ -35,6 +35,7 @@
 - **Sound voice cap:** at most 28 overlapping world sound effects (44 for menu / player sounds); crowded late Survival waves could stack 60+ at once (measured), which costs low-end devices audio-thread time and only adds mush. Distant positional sounds are dropped first.
 - Fewer JIT deoptimisations: actor objects, `Game` and `Render` now declare every property they ever get (17 actor fields such as `domain`, `kbSrc`, `dashDir`, `_vis`; `Game.gate/boss/dtStep`; the renderer's scratch tables). Adding them mid-fight changed object shapes and made V8 discard optimised code for the renderer and update loop, typically on the first domain expansion. Verified: no object gains properties during Survival, Duel or Campaign runs; deopt invalidations at the first expansion dropped from 42 to ~25. Frame-time effect is within the container's measurement noise; real-device check pending.
 - Domain barrier walls no longer rebuild a texture-cache key string for every screen column on every frame.
+- **Faster loading:** the procedural texture and sprite generators read their canvases back many times; those canvases are now created CPU-side (`willReadFrequently`), which removes Chrome's console warning and cut time-to-ready from 348 to 293 ms in the container (median of 6). Expect a larger gain on devices with a real GPU, where each readback was a GPU round trip.
 - **Cheaper sprites in crowds:** each sprite column now skips its transparent rows (opaque spans cached per texture) and the tint/fog maths is folded out of the per-pixel loop. Render time with 40 curses in view (headless, median): Low 1.80 → 1.65 ms, Medium 4.6 → 3.1 ms, High 9.1 → 7.4 ms. A few edge pixels per frame may pick the neighbouring texel row (rounding), nothing visible.
 
 ### Deployment
@@ -52,7 +53,7 @@
 - New cross-browser CI job: smoke, save, settings, combat, ui, fixes, a11y, gamepad, audio and touch-engines on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).
 - Deploy workflow: new `tag-release` job creates the `v<VERSION>` tag on the deployed commit when a push to `main` changes `VERSION` (never on docs-only merges, never moves a tag).
 - GitHub Actions moved to `actions/checkout@v5` / `actions/setup-node@v5` (Node 24 runtime).
-- New `tests/fixes.js` (33 checks) in run-all and both workflows.
+- New `tests/fixes.js` (34 checks) in run-all and both workflows.
 
 ## 1.2.0 — 2026-12-14 (production)
 **Released to production 2026-12-14 18:28 UTC**: PR #1, merge commit `0cbde4a`, *Deploy to GitHub Pages* run 49360165568 (all tests and deploy green). Tag `v1.2.0` → `0cbde4a` (to be created by the owner; see DEPLOYMENT.md). Known issues: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
