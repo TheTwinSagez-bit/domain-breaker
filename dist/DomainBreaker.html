@@ -158,7 +158,7 @@ body.touchgame .clickhint { bottom: auto; top: 58px; }
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"592047f","date":"2026-12-18"};
+const BUILD_INFO = {"commit":"d433648","date":"2026-12-18"};
 
 // ---- util.js ----
 'use strict';
@@ -4694,10 +4694,11 @@ const UI = {
   },
   // ------------------------------------------------------------------ training panel
   trainingPanel() {
-    const G = Game; if (G.uiOpen) return; G.uiOpen = true; Input.unlock();
+    const G = Game; if (G.uiOpen || G.paused || !G.active || G.over) return; /* only over live play: opened from the pause menu it was left behind */ G.uiOpen = true; Input.unlock();
     const T = G.training; const p = G.player; const m = G.map;
     const close = () => { box.remove(); G.uiOpen = false; Input.endFrame(); Input.lock(); window.removeEventListener('keydown', kh); }; // endFrame: the Tab/Esc that closed the panel must not reopen it (or pause) next frame
-    const kh = e => { if (e.code === 'Tab' || e.code === 'Escape') { e.preventDefault(); close(); } };
+    // a panel removed by a screen change (Quit, a new run) must not close a later panel when its key handler fires: drop the handler
+    const kh = e => { if (!box.isConnected) { window.removeEventListener('keydown', kh); return; } if (e.code === 'Tab' || e.code === 'Escape') { e.preventDefault(); close(); } };
     setTimeout(() => window.addEventListener('keydown', kh), 0);
     const tog = (k, label) => { const b = this.btn(label + ': ' + (T[k] ? 'ON' : 'OFF'), () => { T[k] = !T[k]; b.textContent = label + ': ' + (T[k] ? 'ON' : 'OFF'); b.classList.toggle('on', T[k]); }, 'small' + (T[k] ? ' on' : '')); return b; };
     const spot = () => { const d = 4; return { x: clamp(p.x + Math.cos(p.a) * d, 2, m.w - 2), y: clamp(p.y + Math.sin(p.a) * d, 2, m.h - 2) }; };

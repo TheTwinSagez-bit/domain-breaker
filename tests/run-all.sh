@@ -19,6 +19,7 @@ node tests/gamepad.js
 node tests/audio.js
 node tests/compat.js
 node tests/monkey.js 1234 8
+node tests/monkey.js 21 10   # regression seed: stale Training panel handler
 node tests/monkey.js 1234 6 touch
 node tests/soak.js 3
 node tests/input.js

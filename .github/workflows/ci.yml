@@ -38,6 +38,7 @@ jobs:
       - run: node tests/audio.js
       - run: node tests/compat.js
       - run: node tests/monkey.js 1234 8
+      - run: node tests/monkey.js 21 10
       - run: node tests/monkey.js 1234 6 touch
       - run: node tests/soak.js 3
       - run: node tests/input.js

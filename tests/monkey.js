@@ -51,9 +51,10 @@ const SEED = +(process.argv[2] || 1234), CHUNKS = +(process.argv[3] || 12), TOUC
           for (const a of G.actors) if (!a.dead && (!isFinite(a.x) || !isFinite(a.y))) { W.issues.push('actor NaN ' + (a.etype || a.kind) + ' @' + W.frames); break; }
           if (G.actors.length > 600 || G.parts.length > 5000 || G.projs.length > 800) W.issues.push('runaway counts @' + W.frames + ' ' + JSON.stringify({ actors: G.actors.length, parts: G.parts.length, projs: G.projs.length }));
         }
+        { const st = (G.uiOpen ? 'U' : '') + (G.paused ? 'P' : '') + (document.querySelector('.overlay') ? 'O' : ''); if (st !== W.lastSt && !W.issues.length) { (W.trans = W.trans || []).push(W.frames + ':' + st + ' ' + (W.log[W.log.length - 1] || '')); if (W.trans.length > 30) W.trans.shift(); W.lastSt = st; } }
         if (G.active && G.paused && !G.over && !document.querySelector('#ui').children.length) W.issues.push('paused with no pause menu (soft lock) @' + W.frames + ' ' + JSON.stringify(W.log.slice(-3)));
         if (G.active && G.uiOpen && !G.paused && !document.querySelector('.overlay')) W.issues.push('uiOpen with no overlay (soft lock) @' + W.frames + ' ' + JSON.stringify(W.log.slice(-3)));
-        if (document.querySelector('.overlay') && !G.uiOpen) W.issues.push('stale overlay outside its screen @' + W.frames + ' ' + (G.mode && G.mode.id) + ' ' + JSON.stringify(W.log.slice(-3)));
+        if (document.querySelector('.overlay') && !G.uiOpen) W.issues.push('stale overlay outside its screen @' + W.frames + ' ' + (G.mode && G.mode.id) + ' ' + JSON.stringify(W.log.slice(-3)) + ' ' + document.querySelector('.overlay').textContent.slice(0, 60) + ' parent=' + document.querySelector('.overlay').parentElement.id);
         if (!G.active && !document.querySelector('#ui').children.length && !document.querySelector('.overlay') && !document.getElementById('splash')) W.issues.push('blank screen outside a run @' + W.frames + ' ' + JSON.stringify({ over: G.over, stack: UI.stack.length, cls: document.querySelector('#ui').className, last: W.log.slice(-3) }));
         if (W.issues.length > 40) break;
       }
@@ -79,7 +80,7 @@ const SEED = +(process.argv[2] || 1234), CHUNKS = +(process.argv[3] || 12), TOUC
       await pg.setViewportSize({ width: sizes[c % sizes.length][0], height: sizes[c % sizes.length][1] }).catch(e => console.log('resize skipped: ' + e.message.split('\n')[0])); }
     const st = await pg.evaluate(() => window.__monkey.step(600)); console.log('chunk', c + 1, JSON.stringify(st));
   }
-  const out = await pg.evaluate(() => ({ mainErrors: Main.errors.slice(0, 5), issues: [...new Set(window.__monkey.issues.map(s => s.replace(/@\d+/, '')))].slice(0, 12), log: window.__monkey.log.slice(-12) }));
+  const out = await pg.evaluate(() => ({ mainErrors: Main.errors.slice(0, 5), issues: [...new Set(window.__monkey.issues.map(s => s.replace(/@\d+/, '')))].slice(0, 12), log: window.__monkey.log.slice(-12), trans: (window.__monkey.trans || []).slice(-14) }));
   const ok = !errors.length && !out.mainErrors.length && !out.issues.length;
   console.log(JSON.stringify({ seed: SEED, pageErrors: errors.slice(0, 5), ...out }, null, 1));
   console.log(ok ? 'MONKEY PASSED (seed ' + SEED + ')' : 'MONKEY FAILED (reproduce: node tests/monkey.js ' + SEED + ' ' + CHUNKS + (TOUCH ? ' touch' : '') + ')');
