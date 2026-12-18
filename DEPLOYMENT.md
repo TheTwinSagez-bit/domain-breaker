@@ -58,6 +58,11 @@ One-time repository setting (already done): Settings → Pages → Source: **Git
 | Saves | ✅ usually; if the browser blocks storage for embedded pages, progress lasts for the session and a warning is shown | Saves in the embed and on the standalone page are stored separately by the browser. Use Settings → Export/Import to move them. |
 | Standalone option | ✅ large **Open full game in a new tab ↗** button (plus the plain address) on the start splash, and on the title and pause screens | Opens the GitHub Pages URL in a new tab with full mouse capture, fullscreen and persistent saves. |
 
+### Prepared for the next release (development branch, not deployed)
+- `releases/DomainBreaker-v1.2.0.html`: v1.2.0 exactly as the deploy built it (merge commit `0cbde4a` rebuilt with the deploy's commit stamp and date; 470,825 bytes; identical to the committed v1.2.0 build except the embedded commit id). Rollback option B for v1.3.0.
+- `tests/compat.js` (run-all and CI) checks saves both ways between the current build and that file: a v1.3 save, with every new setting changed, loads and plays in v1.2.0 with 0 errors; v1.2.0 keeps the unknown v1.3 settings when it saves, so rolling forward again loses nothing; export codes import both ways.
+- Rolling v1.3.0 back to v1.2.0 would bring back B1–B7 (KNOWN_ISSUES.md) and remove controller support and the accessibility settings (their values stay in the save).
+
 ## Rollback procedures
 Rollback replaces what players get at the GitHub Pages URL (and therefore inside the Google Sites embed, which just loads that URL). Player saves live in each browser and are **not** deleted by a rollback.
 

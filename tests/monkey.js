@@ -51,6 +51,9 @@ const SEED = +(process.argv[2] || 1234), CHUNKS = +(process.argv[3] || 12), TOUC
           for (const a of G.actors) if (!a.dead && (!isFinite(a.x) || !isFinite(a.y))) { W.issues.push('actor NaN ' + (a.etype || a.kind) + ' @' + W.frames); break; }
           if (G.actors.length > 600 || G.parts.length > 5000 || G.projs.length > 800) W.issues.push('runaway counts @' + W.frames + ' ' + JSON.stringify({ actors: G.actors.length, parts: G.parts.length, projs: G.projs.length }));
         }
+        if (G.active && G.paused && !G.over && !document.querySelector('#ui').children.length) W.issues.push('paused with no pause menu (soft lock) @' + W.frames + ' ' + JSON.stringify(W.log.slice(-3)));
+        if (G.active && G.uiOpen && !G.paused && !document.querySelector('.overlay')) W.issues.push('uiOpen with no overlay (soft lock) @' + W.frames + ' ' + JSON.stringify(W.log.slice(-3)));
+        if (document.querySelector('.overlay') && !G.uiOpen) W.issues.push('stale overlay outside its screen @' + W.frames + ' ' + (G.mode && G.mode.id) + ' ' + JSON.stringify(W.log.slice(-3)));
         if (!G.active && !document.querySelector('#ui').children.length && !document.querySelector('.overlay') && !document.getElementById('splash')) W.issues.push('blank screen outside a run @' + W.frames + ' ' + JSON.stringify({ over: G.over, stack: UI.stack.length, cls: document.querySelector('#ui').className, last: W.log.slice(-3) }));
         if (W.issues.length > 40) break;
       }

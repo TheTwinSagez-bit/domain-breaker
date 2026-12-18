@@ -34,6 +34,7 @@
 - Domain barrier walls no longer rebuild a texture-cache key string for every screen column on every frame.
 
 ### Tests
+- New `tests/compat.js`: save compatibility with the previous release both ways (rollback safety), against the new `releases/DomainBreaker-v1.2.0.html` snapshot.
 - New `tests/monkey.js`: seeded random keyboard / mouse / controller / menu input across every mode and fighter, plus a `touch` mode (real multi-touch on a landscape phone); in run-all and both workflows.
 - `tests/soak.js`: when nothing is in sight the autopilot now walks a grid path to the nearest enemy, as a player would (a straggler out of sight used to stall the run). `tests/touch.js` reports what covers the Training button if the tap fails.
 - New `tests/audio.js` (11 checks): first automated audio coverage, in run-all, both workflows and the cross-browser job.
