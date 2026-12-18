@@ -72,7 +72,11 @@ const Input = {
       const code = e.code;
       if (this.rebinding && isDown) { e.preventDefault(); e.dbRebind = true; const cb = this.rebinding; this.rebinding = null; cb(code); return; } // dbRebind: menus ignore the key that finished a rebind
       if (isDown) { if (!this.down.has(code)) this.pressed.add(code); this.down.add(code); if (this.anyKey) this.anyKey(code, e); }
-      else { this.down.delete(code); this.released.add(code); }
+      else {
+        this.down.delete(code); this.released.add(code);
+        // v1.3 B4: the browser ate the Esc keydown to release a capture we treated as a glitch; its keyup still arrives, so pause now
+        if (code === 'Escape' && performance.now() - (this.graceLossAt || -1e9) < 1500 && Game.active && !Game.paused && !Game.over && !Game.uiOpen && !this.locked) { this.graceLossAt = -1e9; Game.pause(true); }
+      }
       if (Game.active && (code === 'Tab' || code === 'Space' || code.startsWith('Arrow') || (code === 'KeyF' && e.ctrlKey === false))) e.preventDefault();
     };
     window.addEventListener('keydown', e => onKey(e, true));
@@ -103,7 +107,7 @@ const Input = {
       this.locked = document.pointerLockElement === canvas;
       if (this.locked) this.lockAt = performance.now();
       // a capture lost within 300 ms of being granted is a browser/host glitch, not the player pressing Esc: don't pause for it
-      if (was && !this.locked && performance.now() - (this.lockAt || 0) > 300 && Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true);
+      if (was && !this.locked && Game.active && !Game.paused && !Game.over && !Game.uiOpen) { if (performance.now() - (this.lockAt || 0) > 300) Game.pause(true); else this.graceLossAt = performance.now(); }
     });
   },
   lock() {
@@ -120,6 +124,14 @@ const Input = {
   up(action) { if (this.vreleased.has(action)) return true; const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.released.has(ks[i])) return true; return false; },
   endFrame() { this.pressed.clear(); this.released.clear(); this.vpressed.clear(); this.vreleased.clear(); this.mdx = 0; this.mdy = 0; },
 };
+// v1.3 B2: what to show for an action — the on-screen touch button while touch controls are in use, else the bound key
+function actLabel(action) {
+  if (typeof Touch !== 'undefined' && Touch.active()) {
+    if (action === 'panel') return '☰'; if (action === 'pause') return 'II';
+    const b = TOUCH_BTNS.find(t => t[0] === action); if (b) return b[1];
+  }
+  return keyName(((Settings.s.keys[action] || DEFAULT_KEYS[action] || [])[0]) || '');
+}
 function keyName(code) {
   if (!code) return '—';
   if (code === 'Mouse0') return 'LMB'; if (code === 'Mouse2') return 'RMB'; if (code === 'Mouse1') return 'MMB';

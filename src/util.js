@@ -89,7 +89,14 @@ const Store = {
   load() {
     if (!this.ok) return this.mem ? JSON.parse(this.mem) : null;
     let s; try { s = localStorage.getItem(this.key); } catch (e) { this.ok = false; return null; }
-    try { const d = s ? JSON.parse(s) : null; return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch (e) { return null; } // corrupt save: start fresh, storage stays usable
+    let d = null; try { d = s ? JSON.parse(s) : null; } catch (e) { d = undefined; }
+    if (d && typeof d === 'object' && !Array.isArray(d)) return d;
+    if (s && d !== null) this.keepCorrupt(s); // corrupt save: start fresh, storage stays usable, unreadable data kept (v1.3 B3)
+    return null;
+  },
+  corrupt: null, // storage key of the kept copy when the save could not be read at boot
+  keepCorrupt(raw) {
+    try { const k = localStorage.getItem(this.key + '.corrupt') === null ? this.key + '.corrupt' : this.key + '.corrupt.' + Date.now(); localStorage.setItem(k, raw); this.corrupt = k; } catch (e) { }
   },
   save(data) {
     const str = JSON.stringify(data); this.mem = str;

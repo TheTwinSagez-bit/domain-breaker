@@ -42,14 +42,14 @@ const HUD = {
     const dc = G.domainCasting;
     if (dc) { const k = 1 - dc.t / dc.max; c.fillStyle = 'rgba(0,0,0,' + (0.15 + k * 0.45) + ')'; c.fillRect(0, 0, W, H); c.strokeStyle = dc.def.color; c.lineWidth = 3; c.beginPath(); c.arc(W / 2, H / 2, 40 + k * 260, 0, TAU); c.stroke(); c.globalAlpha = 0.4; c.beginPath(); c.arc(W / 2, H / 2, 20 + k * 120, 0, TAU); c.stroke(); c.globalAlpha = 1; }
     const D = Domains.playerDomain();
-    if (D && D.active && !D.clash) { c.strokeStyle = D.def.color; c.globalAlpha = 0.35; c.lineWidth = 10; c.strokeRect(5, 5, W - 10, H - 10); c.globalAlpha = 1; this.text(D.def.name + '  ' + Math.ceil(D.max - D.t) + 's', W / 2, 92, D.def.color, 14, 'center'); if (D.caster.team !== p.team && p.veil <= 0) this.text('SURE-HIT ACTIVE — [' + keyName(Settings.s.keys.domain[0]) + '] clash / Hollow Veil   [G] guard reduces', W / 2, 110, '#fbb', 12, 'center'); }
+    if (D && D.active && !D.clash) { c.strokeStyle = D.def.color; c.globalAlpha = 0.35; c.lineWidth = 10; c.strokeRect(5, 5, W - 10, H - 10); c.globalAlpha = 1; this.text(D.def.name + '  ' + Math.ceil(D.max - D.t) + 's', W / 2, 92, D.def.color, 14, 'center'); if (D.caster.team !== p.team && p.veil <= 0) this.text('SURE-HIT ACTIVE — [' + actLabel('domain') + '] clash / Hollow Veil   [' + actLabel('guard') + '] guard reduces', W / 2, 110, '#fbb', 12, 'center'); }
     if (G.clash) {
       const C = G.clash; const pIsA = C.a.caster === p; const mine = pIsA ? C.meter : 1 - C.meter; const me = pIsA ? C.a : C.b, them = pIsA ? C.b : C.a;
       c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(0, H / 2 - 70, W, 120);
       this.text('DOMAIN CLASH', W / 2, H / 2 - 40, '#fff', 30, 'center');
       const bw = 600, bx = W / 2 - bw / 2, by = H / 2 - 20; c.fillStyle = them.def.color; c.fillRect(bx, by, bw, 26); c.fillStyle = me.def.color; c.fillRect(bx, by, bw * mine, 26); c.fillStyle = '#fff'; c.fillRect(bx + bw * mine - 2, by - 6, 4, 38);
       this.text(me.def.name, bx, by + 46, me.def.color, 14); this.text(them.def.name, bx + bw, by + 46, them.def.color, 14, 'right');
-      if (C.a.caster === p || C.b.caster === p) this.text('MASH [' + keyName(Settings.s.keys.domain[0]) + ']!', W / 2, by + 46, Math.floor(G.time * 8) % 2 ? '#fff' : '#ff4', 18, 'center');
+      if (C.a.caster === p || C.b.caster === p) this.text((Touch.active() ? 'TAP [' : 'MASH [') + actLabel('domain') + ']!', W / 2, by + 46, Math.floor(G.time * 8) % 2 ? '#fff' : '#ff4', 18, 'center');
     }
     // ---- vignettes ----
     if (p.hp < p.maxHp * 0.3 && !p.dead) { const k = (1 - p.hp / (p.maxHp * 0.3)) * (0.5 + Math.sin(G.time * 6) * 0.2); const g = c.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.8); g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, 'rgba(160,0,0,' + k + ')'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
@@ -78,7 +78,7 @@ const HUD = {
     }
     // ---- top: objective / boss bar / score ----
     if (G.bossBar && !G.bossBar.dead) { const b = G.bossBar; this.text(b.name + (b.def && b.def.title ? ' — ' + b.def.title : ''), W / 2, 28, '#f4a', 15, 'center'); this.bar(W / 2 - 280, 34, 560, 14, b.hp / b.maxHp, '#c1123a', '#200'); if (b.domain) this.text('DOMAIN ACTIVE', W / 2, 64, b.domain.def.color, 12, 'center'); if (Game.domainCasting && Game.domainCasting.a === b) this.text('CASTING DOMAIN — STAGGER TO INTERRUPT!', W / 2, 64, '#ff4', 13, 'center'); }
-    else if (G.objective) this.text(G.objective, W / 2, 26, '#fd6', 14, 'center');
+    else if (G.objective) this.text(typeof G.objective === 'function' ? G.objective() : G.objective, W / 2, 26, '#fd6', 14, 'center');
     this.text('SCORE ' + G.score, W - 16, 26, '#fff', 15, 'right');
     this.text(fmtTime(G.run.time) + (G.mode && G.mode.info ? '  ' + G.mode.info() : ''), W - 16, 46, '#ccc', 13, 'right');
     if (p.combo > 1 && p.comboT > 0) this.text(p.combo + ' HIT COMBO', W - 16, 70, '#ffd84a', 16 + Math.min(10, p.combo), 'right');

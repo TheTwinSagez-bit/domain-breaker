@@ -12,7 +12,9 @@ Confirmed by reading the code or from test/CI logs. **None are fixed in v1.2.0**
 | Firefox / Safari | Automated tests use Chromium only. | Medium |
 | Chapter 2 difficulty after the fix | Simulation shows the Shellback can now be flanked; whether the chapter *feels* fair needs a human. | Medium |
 
-## Bugs (confirmed, unfixed)
+## Bugs (confirmed)
+B1–B5 are **fixed on the development branch** (v1.3.0, not yet deployed; regression tests in `tests/fixes.js`). They remain in production v1.2.0 until the next release.
+
 | # | Issue | Where | Severity |
 |---|---|---|---|
 | B1 | Dying in **Endless Survival** is recorded as a *win*: it counts toward the fighter's mastery "wins", does not add to the Deaths statistic, and the results panel uses the victory style (title "OVERWHELMED"). Pre-existing since v1.0. | `SurvivalMode.onPlayerDeath` → `Modes.end({ win: true })` in `src/modes.js` | Low |

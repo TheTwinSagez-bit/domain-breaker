@@ -119,17 +119,24 @@ const Main = {
     // head bob
     const moving = L > 0 && !stunned; p.bobT += dt * (moving ? 8 * p.mods.spd : 0); p.bobAmp = lerp(p.bobAmp, moving ? 1 : 0, Math.min(1, dt * 8));
     if (moving && Math.floor(p.bobT / Math.PI) !== Math.floor((p.bobT - dt * 8 * p.mods.spd) / Math.PI)) Audio.play('step', rand(0.9, 1.1), 0.18);
-    if (stunned) { p.guard.on = false; p.focus = false; return; }
-    // dash / dodge
+    if (stunned) { p.guard.on = false; p.focus = false; p.mbuf = null; return; }
+    // dash / dodge (v1.3 B5: a press made during a dash/dodge, or just before dodge is ready, is buffered briefly)
     const inDir = L > 0 ? Math.atan2(my, mx) : null;
-    if (Input.hit('dash') && p.dashCharges > 0 && !isRooted(p) && !p.st.soulbound && p.dashT <= 0) {
+    const canDash = () => p.dashCharges > 0 && !isRooted(p) && !p.st.soulbound && p.dashT <= 0;
+    const canDodge = () => !(p.cd.dodge > 0) && !isRooted(p) && p.dashT <= 0;
+    const doDash = () => {
       p.dashCharges--; p.dashDir = inDir !== null ? inDir : p.a; p.dashT = 0.17; p.dashSpd = 15.5 * Math.min(1.3, p.mods.spd); p.iframes = Math.max(p.iframes, 0.1); p.dashHit = null;
       Audio.play('dash', 1, 0.6); fxBurst(p.x, p.y, 0.2, 6, '#ccc', 2);
-    }
-    if (Input.hit('dodge') && !(p.cd.dodge > 0) && !isRooted(p) && p.dashT <= 0) {
+    };
+    const doDodge = () => {
       p.dodgeT = 0.32; p.iframes = Math.max(p.iframes, 0.32); p.dashT = 0.22; p.dashSpd = 9.5; p.dashHit = null; p.dashDir = inDir !== null ? inDir : p.a + Math.PI; p.cd.dodge = 0.8;
       Audio.play('dodge', 1, 0.6);
-    }
+    };
+    if (p.mbuf) { p.mbuf.t -= dt; if (p.mbuf.t <= 0) p.mbuf = null; }
+    if (Input.hit('dash')) { if (canDash()) { doDash(); p.mbuf = null; } else if (p.dashT > 0 && p.dashCharges > 0) p.mbuf = { act: 'dash', t: 0.2 }; }
+    if (Input.hit('dodge')) { if (canDodge()) { doDodge(); p.mbuf = null; } else if (p.dashT > 0 || (p.cd.dodge || 0) < 0.2) p.mbuf = { act: 'dodge', t: 0.2 }; }
+    if (p.mbuf && p.mbuf.act === 'dash' && canDash()) { doDash(); p.mbuf = null; }
+    else if (p.mbuf && p.mbuf.act === 'dodge' && canDodge()) { doDodge(); p.mbuf = null; }
     // guard
     const g = k.g;
     if (Input.is('guard') && !p.casting) {
@@ -139,7 +146,9 @@ const Main = {
     // focus (R on most fighters)
     p.focus = !!(k.r && k.r.focus && Input.is('r') && !p.guard.on && !p.casting);
     // domain / ultimate
-    if (Input.hit('domain') && !G.clash) Domains.press(p);
+    // domain pressed mid-cast is buffered until the cast ends (v1.3 B5); presses otherwise behave as before
+    if (Input.hit('domain') && !G.clash) { if (p.casting && !p.domain && !Domains.enemyDomainAt(p)) p.dbuf = 0.35; else { p.dbuf = 0; Domains.press(p); } }
+    else if (p.dbuf > 0) { p.dbuf -= dt; if (G.clash) p.dbuf = 0; else if (!p.casting) { p.dbuf = 0; Domains.press(p); } }
     // interact
     if (Input.hit('interact')) interact(p);
     if (p.guard.on || p.focus) return;

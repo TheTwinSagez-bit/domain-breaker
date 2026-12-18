@@ -78,7 +78,7 @@ p { line-height: 1.45; } .small { font-size: 12px; color: #a898b8; } .gold { col
 .story { max-width: 720px; } .storytext { font-size: 16px; color: #e8e0f0; }
 .scores { border-collapse: collapse; font-size: 13px; margin: 4px 0; } .scores td, .scores th { padding: 2px 10px; border-bottom: 1px solid #2a1a3a; text-align: left; }
 .res { border-collapse: collapse; font-size: 14px; } .res td { padding: 3px 14px 3px 0; border-bottom: 1px solid #2a1a3a; } .res td:last-child { color: #ffd84a; }
-.results { max-width: 560px; text-align: left; } .results.win h2 { color: #4f8; } .results.lose h2 { color: #f44; }
+.results { max-width: 560px; text-align: left; } .results.win h2 { color: #4f8; } .results.lose h2 { color: #f44; } .results.scored h2 { color: #fc4; }
 .pause { max-width: 900px; }
 .upg { max-width: 760px; text-align: center; } .cards { justify-content: center; }
 .btn.card { width: 210px; min-height: 120px; display: flex; flex-direction: column; gap: 6px; text-align: left; font-weight: normal; } .btn.card b { color: #ffd84a; font-size: 16px; }
@@ -113,8 +113,9 @@ body.presplash .tmenu, body.presplash .tfoot, body.presplash .hostbar { visibili
 
 /* v1.2: in-game notices sit top-left, clear of the score, timer, minimap and boss bar */
 #ui.ingame ~ #toasts, #ui.dim ~ #toasts { right: auto; left: 12px; top: 13vh; max-width: min(300px, 26vw); }
+#ui.dim ~ #toasts { left: auto; right: 12px; top: auto; bottom: 12px; max-width: min(340px, 32vw); } /* pause/results menus: keep notices clear of the Back button (top-left) */
 #ui.ingame ~ #toasts .toast { font-size: 12px; padding: 6px 10px; }
-.toast.notice { pointer-events: auto; }
+.toast.notice { pointer-events: auto; max-width: min(420px, 90vw); }
 .notice .nrow { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
 .notice .btn.small { padding: 2px 8px; font-size: 11px; }
 .standalone { margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -154,7 +155,7 @@ body.touchgame .clickhint { bottom: auto; top: 58px; }
 <body>
 <div id="boot"><div class="blogo"><span class="l1">DOMAIN</span><span class="l2">BREAKER</span></div><div class="bbar"><div id="bootfill"></div></div><div id="bootmsg">Loading…</div><noscript><p>Domain Breaker needs JavaScript enabled.</p></noscript></div>
 <script id="db-src">"use strict";
-const BUILD_INFO = {"commit":"36d6974","date":"2026-12-14"};
+const BUILD_INFO = {"commit":"c3812da","date":"2026-12-18"};
 
 // ---- util.js ----
 'use strict';
@@ -248,7 +249,14 @@ const Store = {
   load() {
     if (!this.ok) return this.mem ? JSON.parse(this.mem) : null;
     let s; try { s = localStorage.getItem(this.key); } catch (e) { this.ok = false; return null; }
-    try { const d = s ? JSON.parse(s) : null; return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch (e) { return null; } // corrupt save: start fresh, storage stays usable
+    let d = null; try { d = s ? JSON.parse(s) : null; } catch (e) { d = undefined; }
+    if (d && typeof d === 'object' && !Array.isArray(d)) return d;
+    if (s && d !== null) this.keepCorrupt(s); // corrupt save: start fresh, storage stays usable, unreadable data kept (v1.3 B3)
+    return null;
+  },
+  corrupt: null, // storage key of the kept copy when the save could not be read at boot
+  keepCorrupt(raw) {
+    try { const k = localStorage.getItem(this.key + '.corrupt') === null ? this.key + '.corrupt' : this.key + '.corrupt.' + Date.now(); localStorage.setItem(k, raw); this.corrupt = k; } catch (e) { }
   },
   save(data) {
     const str = JSON.stringify(data); this.mem = str;
@@ -361,7 +369,11 @@ const Input = {
       const code = e.code;
       if (this.rebinding && isDown) { e.preventDefault(); e.dbRebind = true; const cb = this.rebinding; this.rebinding = null; cb(code); return; } // dbRebind: menus ignore the key that finished a rebind
       if (isDown) { if (!this.down.has(code)) this.pressed.add(code); this.down.add(code); if (this.anyKey) this.anyKey(code, e); }
-      else { this.down.delete(code); this.released.add(code); }
+      else {
+        this.down.delete(code); this.released.add(code);
+        // v1.3 B4: the browser ate the Esc keydown to release a capture we treated as a glitch; its keyup still arrives, so pause now
+        if (code === 'Escape' && performance.now() - (this.graceLossAt || -1e9) < 1500 && Game.active && !Game.paused && !Game.over && !Game.uiOpen && !this.locked) { this.graceLossAt = -1e9; Game.pause(true); }
+      }
       if (Game.active && (code === 'Tab' || code === 'Space' || code.startsWith('Arrow') || (code === 'KeyF' && e.ctrlKey === false))) e.preventDefault();
     };
     window.addEventListener('keydown', e => onKey(e, true));
@@ -392,7 +404,7 @@ const Input = {
       this.locked = document.pointerLockElement === canvas;
       if (this.locked) this.lockAt = performance.now();
       // a capture lost within 300 ms of being granted is a browser/host glitch, not the player pressing Esc: don't pause for it
-      if (was && !this.locked && performance.now() - (this.lockAt || 0) > 300 && Game.active && !Game.paused && !Game.over && !Game.uiOpen) Game.pause(true);
+      if (was && !this.locked && Game.active && !Game.paused && !Game.over && !Game.uiOpen) { if (performance.now() - (this.lockAt || 0) > 300) Game.pause(true); else this.graceLossAt = performance.now(); }
     });
   },
   lock() {
@@ -409,6 +421,14 @@ const Input = {
   up(action) { if (this.vreleased.has(action)) return true; const ks = Settings.s.keys[action] || DEFAULT_KEYS[action] || []; for (let i = 0; i < ks.length; i++) if (this.released.has(ks[i])) return true; return false; },
   endFrame() { this.pressed.clear(); this.released.clear(); this.vpressed.clear(); this.vreleased.clear(); this.mdx = 0; this.mdy = 0; },
 };
+// v1.3 B2: what to show for an action — the on-screen touch button while touch controls are in use, else the bound key
+function actLabel(action) {
+  if (typeof Touch !== 'undefined' && Touch.active()) {
+    if (action === 'panel') return '☰'; if (action === 'pause') return 'II';
+    const b = TOUCH_BTNS.find(t => t[0] === action); if (b) return b[1];
+  }
+  return keyName(((Settings.s.keys[action] || DEFAULT_KEYS[action] || [])[0]) || '');
+}
 function keyName(code) {
   if (!code) return '—';
   if (code === 'Mouse0') return 'LMB'; if (code === 'Mouse2') return 'RMB'; if (code === 'Mouse1') return 'MMB';
@@ -3127,7 +3147,7 @@ const Domains = {
     D1.clash = C; D2.clash = C; Game.clash = C;
     Game.banner = { text: 'DOMAIN CLASH', sub: D1.def.name + '  vs  ' + D2.def.name, col: '#fff', t: 2, clash: true };
     Audio.play('clash', 1, 1); addShake(1); Game.flash = 0.4; Game.flashCol = '#fff';
-    if (D1.caster === Game.player || D2.caster === Game.player) Game.msg('MASH [' + keyName(Settings.s.keys.domain[0]) + '] TO OVERWHELM!', '#fff', 3);
+    if (D1.caster === Game.player || D2.caster === Game.player) Game.msg((Touch.active() ? 'TAP [' : 'MASH [') + actLabel('domain') + '] TO OVERWHELM!', '#fff', 3);
   },
   updateClash(C, dt) {
     C.t += dt; const G = Game;
@@ -3825,14 +3845,14 @@ const HUD = {
     const dc = G.domainCasting;
     if (dc) { const k = 1 - dc.t / dc.max; c.fillStyle = 'rgba(0,0,0,' + (0.15 + k * 0.45) + ')'; c.fillRect(0, 0, W, H); c.strokeStyle = dc.def.color; c.lineWidth = 3; c.beginPath(); c.arc(W / 2, H / 2, 40 + k * 260, 0, TAU); c.stroke(); c.globalAlpha = 0.4; c.beginPath(); c.arc(W / 2, H / 2, 20 + k * 120, 0, TAU); c.stroke(); c.globalAlpha = 1; }
     const D = Domains.playerDomain();
-    if (D && D.active && !D.clash) { c.strokeStyle = D.def.color; c.globalAlpha = 0.35; c.lineWidth = 10; c.strokeRect(5, 5, W - 10, H - 10); c.globalAlpha = 1; this.text(D.def.name + '  ' + Math.ceil(D.max - D.t) + 's', W / 2, 92, D.def.color, 14, 'center'); if (D.caster.team !== p.team && p.veil <= 0) this.text('SURE-HIT ACTIVE — [' + keyName(Settings.s.keys.domain[0]) + '] clash / Hollow Veil   [G] guard reduces', W / 2, 110, '#fbb', 12, 'center'); }
+    if (D && D.active && !D.clash) { c.strokeStyle = D.def.color; c.globalAlpha = 0.35; c.lineWidth = 10; c.strokeRect(5, 5, W - 10, H - 10); c.globalAlpha = 1; this.text(D.def.name + '  ' + Math.ceil(D.max - D.t) + 's', W / 2, 92, D.def.color, 14, 'center'); if (D.caster.team !== p.team && p.veil <= 0) this.text('SURE-HIT ACTIVE — [' + actLabel('domain') + '] clash / Hollow Veil   [' + actLabel('guard') + '] guard reduces', W / 2, 110, '#fbb', 12, 'center'); }
     if (G.clash) {
       const C = G.clash; const pIsA = C.a.caster === p; const mine = pIsA ? C.meter : 1 - C.meter; const me = pIsA ? C.a : C.b, them = pIsA ? C.b : C.a;
       c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(0, H / 2 - 70, W, 120);
       this.text('DOMAIN CLASH', W / 2, H / 2 - 40, '#fff', 30, 'center');
       const bw = 600, bx = W / 2 - bw / 2, by = H / 2 - 20; c.fillStyle = them.def.color; c.fillRect(bx, by, bw, 26); c.fillStyle = me.def.color; c.fillRect(bx, by, bw * mine, 26); c.fillStyle = '#fff'; c.fillRect(bx + bw * mine - 2, by - 6, 4, 38);
       this.text(me.def.name, bx, by + 46, me.def.color, 14); this.text(them.def.name, bx + bw, by + 46, them.def.color, 14, 'right');
-      if (C.a.caster === p || C.b.caster === p) this.text('MASH [' + keyName(Settings.s.keys.domain[0]) + ']!', W / 2, by + 46, Math.floor(G.time * 8) % 2 ? '#fff' : '#ff4', 18, 'center');
+      if (C.a.caster === p || C.b.caster === p) this.text((Touch.active() ? 'TAP [' : 'MASH [') + actLabel('domain') + ']!', W / 2, by + 46, Math.floor(G.time * 8) % 2 ? '#fff' : '#ff4', 18, 'center');
     }
     // ---- vignettes ----
     if (p.hp < p.maxHp * 0.3 && !p.dead) { const k = (1 - p.hp / (p.maxHp * 0.3)) * (0.5 + Math.sin(G.time * 6) * 0.2); const g = c.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.8); g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, 'rgba(160,0,0,' + k + ')'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
@@ -3861,7 +3881,7 @@ const HUD = {
     }
     // ---- top: objective / boss bar / score ----
     if (G.bossBar && !G.bossBar.dead) { const b = G.bossBar; this.text(b.name + (b.def && b.def.title ? ' — ' + b.def.title : ''), W / 2, 28, '#f4a', 15, 'center'); this.bar(W / 2 - 280, 34, 560, 14, b.hp / b.maxHp, '#c1123a', '#200'); if (b.domain) this.text('DOMAIN ACTIVE', W / 2, 64, b.domain.def.color, 12, 'center'); if (Game.domainCasting && Game.domainCasting.a === b) this.text('CASTING DOMAIN — STAGGER TO INTERRUPT!', W / 2, 64, '#ff4', 13, 'center'); }
-    else if (G.objective) this.text(G.objective, W / 2, 26, '#fd6', 14, 'center');
+    else if (G.objective) this.text(typeof G.objective === 'function' ? G.objective() : G.objective, W / 2, 26, '#fd6', 14, 'center');
     this.text('SCORE ' + G.score, W - 16, 26, '#fff', 15, 'right');
     this.text(fmtTime(G.run.time) + (G.mode && G.mode.info ? '  ' + G.mode.info() : ''), W - 16, 46, '#ccc', 13, 'right');
     if (p.combo > 1 && p.comboT > 0) this.text(p.combo + ' HIT COMBO', W - 16, 70, '#ffd84a', 16 + Math.min(10, p.combo), 'right');
@@ -4129,11 +4149,13 @@ const Modes = {
     const G = Game; if (G.over) return; G.over = true; G.active = false;
     Input.unlock(); Music.override = null;
     const p = G.player; const before = Progress.snapshot();
-    const xp = Math.round((G.run.xp + (result.bonusXp || 0)) * (result.win ? 1 : 0.6));
-    Progress.addXP(p.kit.id, xp); Progress.stat('playtime', G.run.time); if (!result.win) Progress.stat('deaths', 1);
-    if (result.win) Progress.charStat(p.kit.id, 'wins', 1);
+    // Survival is a scored run that always ends in death: full XP, but it is a death, not a win (v1.3 B1).
+    const scored = !!result.survival;
+    const xp = Math.round((G.run.xp + (result.bonusXp || 0)) * (result.win || scored ? 1 : 0.6));
+    Progress.addXP(p.kit.id, xp); Progress.stat('playtime', G.run.time); if (!result.win || scored) Progress.stat('deaths', 1);
+    if (result.win && !scored) Progress.charStat(p.kit.id, 'wins', 1);
     Progress.save(); Progress.announce(before); Progress.save();
-    setTimeout(() => UI.results(Object.assign({ xp, kills: G.run.kills, time: G.run.time, score: G.score, rifts: G.run.rifts, domains: G.run.domains, clashes: G.run.clashesWon, secrets: G.run.secrets, maxCombo: G.run.maxCombo, dmg: G.run.dmgDealt }, result)), result.win ? 900 : 1400);
+    setTimeout(() => UI.results(Object.assign({ xp, kills: G.run.kills, time: G.run.time, score: G.score, rifts: G.run.rifts, domains: G.run.domains, clashes: G.run.clashesWon, secrets: G.run.secrets, maxCombo: G.run.maxCombo, dmg: G.run.dmgDealt }, result)), result.win || scored ? 900 : 1400);
   },
 };
 // ---------------------------------------------------------------- campaign
@@ -4216,7 +4238,7 @@ function SurvivalMode() {
       this.state = 'pre'; this.t = 3; Game.msg('Upgrade: ' + u.name, '#ffd84a');
     },
     onKill() { },
-    onPlayerDeath() { const p = Game.player; const pos = Progress.recordScore('survival', { score: Game.score, wave: this.wave, char: p.kit.id, date: Date.now() }); Modes.end({ win: true, survival: true, title: 'OVERWHELMED', sub: 'You survived to wave ' + this.wave + (pos === 0 ? ' — NEW HIGH SCORE!' : ''), bonusXp: this.wave * 25, retry: () => UI.startSurvival(p.kit.id) }); },
+    onPlayerDeath() { const p = Game.player; const pos = Progress.recordScore('survival', { score: Game.score, wave: this.wave, char: p.kit.id, date: Date.now() }); Modes.end({ win: false, survival: true, title: 'OVERWHELMED', sub: 'You survived to wave ' + this.wave + (pos === 0 ? ' — NEW HIGH SCORE!' : ''), bonusXp: this.wave * 25, retry: () => UI.startSurvival(p.kit.id) }); },
   };
 }
 // ---------------------------------------------------------------- boss rush
@@ -4255,7 +4277,7 @@ function TrainingMode() {
     music() { return 'menu'; },
     setup() {
       const G = Game; G.training = { on: true, infEnergy: false, noCd: false, god: false };
-      this.spawnDummies(); G.objective = 'Training — press [' + keyName(Settings.s.keys.panel[0]) + '] for options';
+      this.spawnDummies(); G.objective = () => 'Training — ' + (Touch.active() ? 'tap [' : 'press [') + actLabel('panel') + '] for options';
       G.banner = { text: 'TRAINING GROUND', sub: 'Test every technique, transformation and domain', col: '#9cf', t: 2.5 };
     },
     spawnDummies() { const G = Game, m = G.map; const pts = [[m.w / 2 - 3, 6], [m.w / 2, 5], [m.w / 2 + 3, 6]]; pts.forEach(([x, y], i) => { const d = addActor(makeCurse('dummy', x + 0.5, y + 0.5, 1)); if (i === 2) d.data.atkDummy = true; }); },
@@ -4340,6 +4362,7 @@ const UI = {
       window.removeEventListener('keydown', go, true); sp.removeEventListener('pointerdown', go);
       Audio.init(); Audio.resume(); try { window.focus(); } catch (er) { } Music.play('menu');
       sp.classList.add('out'); document.body.classList.remove('presplash'); setTimeout(() => sp.remove(), 400);
+      if (Store.corrupt) this.notice('corrupt', 'Your saved progress could not be read, so a fresh profile was started. The unreadable data was kept in this browser (storage key "' + Store.corrupt + '") for recovery.', '#fb4', 15);
       if (!Store.ok) this.notice('storage', 'Saving is blocked on this page — progress lasts this session only. Use "Open full game ↗" to keep progress.', '#fb4', 12);
       if (e) { e.preventDefault(); e.stopPropagation(); }
     };
@@ -4572,11 +4595,11 @@ const UI = {
     Input.unlock(); this.root.className = 'menu dim'; this.stack = [];
     const p = Game.player;
     const row = (k, v) => el('tr', {}, el('td', {}, k), el('td', {}, String(v)));
-    this.show(() => el('div', { class: 'panel results ' + (r.win ? 'win' : 'lose') }, el('h2', {}, r.title), el('div', { class: 'small' }, r.sub || ''),
+    this.show(() => el('div', { class: 'panel results ' + (r.survival ? 'scored' : r.win ? 'win' : 'lose') }, el('h2', {}, r.title), el('div', { class: 'small' }, r.sub || ''),
       el('table', { class: 'res' }, row('Score', r.score), row('Time', fmtTime(r.time)), row('Kills', r.kills), row('Damage dealt', Math.round(r.dmg)), row('Max combo', r.maxCombo), row('Rift Flashes', r.rifts), row('Domains expanded', r.domains), row('Clashes won', r.clashes), row('Secrets', r.secrets), row('XP earned', '+' + r.xp)),
       el('div', { class: 'small' }, p.kit.name + ' mastery ' + Progress.mastery(p.kit.id) + '/5 · Account level ' + Progress.level()),
       r.final ? el('p', { class: 'storytext' }, 'The Sovereign falls, and with it the boundary heals. The city wakes to an ordinary morning, never knowing how close it came. Your name is spoken quietly among sorcerers now. Try a harder difficulty — or master another fighter.') : '',
-      el('div', { class: 'row' }, r.next ? this.btn('Next Chapter ▶', () => r.next(), 'big primary') : '', r.retry ? this.btn(r.win ? 'Play Again' : 'Retry', () => r.retry(), r.next ? '' : 'big primary') : '', this.btn('Main Menu', () => this.home()))));
+      el('div', { class: 'row' }, r.next ? this.btn('Next Chapter ▶', () => r.next(), 'big primary') : '', r.retry ? this.btn(r.win || r.survival ? 'Play Again' : 'Retry', () => r.retry(), r.next ? '' : 'big primary') : '', this.btn('Main Menu', () => this.home()))));
   },
   // ------------------------------------------------------------------ training panel
   trainingPanel() {
@@ -4594,7 +4617,7 @@ const UI = {
       el('h3', {}, 'Spawn curses'), el('div', { class: 'row' }, ...['lurker', 'skitter', 'spitter', 'shellback', 'brood', 'brute', 'hexer', 'dummy'].map(k => this.btn(ENEMIES[k].name, () => spawnC(k), 'small'))),
       el('h3', {}, 'Spawn a boss'), el('div', { class: 'row' }, ...BOSS_LIST.map(k => this.btn(ENEMIES[k].name, () => { const s = spot(); const b = spawnBoss(k, s.x, s.y); b.dormant = false; b.ai.alert = true; G.bossBar = b; close(); }, 'small'))),
       el('h3', {}, 'Sparring sorcerer'), el('div', { class: 'row' }, opp, this.btn('Spawn sparring partner', () => { const s = spot(); spawnRogue(opp.value, s.x, s.y, { hpMul: 1, alert: true, skill: 0.6 }); close(); }, 'small'),
-        this.btn('Enemy domain test (clash)', () => { const s = spot(); const r = spawnRogue(opp.value, s.x, s.y, { hpMul: 2, alert: true, skill: 0.7 }); r.en = r.maxEn; r.adren = 100; r.cd = {}; after(0.6, () => { if (!r.dead && Domains.ready(r)) Domains.expand(r); }); G.msg('Enemy expands their domain — press ' + keyName(Settings.s.keys.domain[0]) + ' to clash or veil!', '#f8f', 3); close(); }, 'small')),
+        this.btn('Enemy domain test (clash)', () => { const s = spot(); const r = spawnRogue(opp.value, s.x, s.y, { hpMul: 2, alert: true, skill: 0.7 }); r.en = r.maxEn; r.adren = 100; r.cd = {}; after(0.6, () => { if (!r.dead && Domains.ready(r)) Domains.expand(r); }); G.msg('Enemy expands their domain — ' + (Touch.active() ? 'tap ' : 'press ') + actLabel('domain') + ' to clash or veil!', '#f8f', 3); close(); }, 'small')),
       el('h3', {}, 'Utility'), el('div', { class: 'row' },
         this.btn('Clear enemies', () => { for (const a of G.actors) if (a.team === 1 && !a.dead) { a.dead = true; a.removeMe = true; } for (const D of G.domains) if (D.caster !== p) Domains.collapse(D, 'caster'); G.bossBar = null; TrainingMode().spawnDummies(); }, 'small'),
         this.btn('Refill & reset cooldowns', () => { p.hp = p.maxHp; p.en = p.maxEn; p.cd = {}; p.adren = 100; p.burnout = 0; p.st = {}; }, 'small'),
@@ -4933,17 +4956,24 @@ const Main = {
     // head bob
     const moving = L > 0 && !stunned; p.bobT += dt * (moving ? 8 * p.mods.spd : 0); p.bobAmp = lerp(p.bobAmp, moving ? 1 : 0, Math.min(1, dt * 8));
     if (moving && Math.floor(p.bobT / Math.PI) !== Math.floor((p.bobT - dt * 8 * p.mods.spd) / Math.PI)) Audio.play('step', rand(0.9, 1.1), 0.18);
-    if (stunned) { p.guard.on = false; p.focus = false; return; }
-    // dash / dodge
+    if (stunned) { p.guard.on = false; p.focus = false; p.mbuf = null; return; }
+    // dash / dodge (v1.3 B5: a press made during a dash/dodge, or just before dodge is ready, is buffered briefly)
     const inDir = L > 0 ? Math.atan2(my, mx) : null;
-    if (Input.hit('dash') && p.dashCharges > 0 && !isRooted(p) && !p.st.soulbound && p.dashT <= 0) {
+    const canDash = () => p.dashCharges > 0 && !isRooted(p) && !p.st.soulbound && p.dashT <= 0;
+    const canDodge = () => !(p.cd.dodge > 0) && !isRooted(p) && p.dashT <= 0;
+    const doDash = () => {
       p.dashCharges--; p.dashDir = inDir !== null ? inDir : p.a; p.dashT = 0.17; p.dashSpd = 15.5 * Math.min(1.3, p.mods.spd); p.iframes = Math.max(p.iframes, 0.1); p.dashHit = null;
       Audio.play('dash', 1, 0.6); fxBurst(p.x, p.y, 0.2, 6, '#ccc', 2);
-    }
-    if (Input.hit('dodge') && !(p.cd.dodge > 0) && !isRooted(p) && p.dashT <= 0) {
+    };
+    const doDodge = () => {
       p.dodgeT = 0.32; p.iframes = Math.max(p.iframes, 0.32); p.dashT = 0.22; p.dashSpd = 9.5; p.dashHit = null; p.dashDir = inDir !== null ? inDir : p.a + Math.PI; p.cd.dodge = 0.8;
       Audio.play('dodge', 1, 0.6);
-    }
+    };
+    if (p.mbuf) { p.mbuf.t -= dt; if (p.mbuf.t <= 0) p.mbuf = null; }
+    if (Input.hit('dash')) { if (canDash()) { doDash(); p.mbuf = null; } else if (p.dashT > 0 && p.dashCharges > 0) p.mbuf = { act: 'dash', t: 0.2 }; }
+    if (Input.hit('dodge')) { if (canDodge()) { doDodge(); p.mbuf = null; } else if (p.dashT > 0 || (p.cd.dodge || 0) < 0.2) p.mbuf = { act: 'dodge', t: 0.2 }; }
+    if (p.mbuf && p.mbuf.act === 'dash' && canDash()) { doDash(); p.mbuf = null; }
+    else if (p.mbuf && p.mbuf.act === 'dodge' && canDodge()) { doDodge(); p.mbuf = null; }
     // guard
     const g = k.g;
     if (Input.is('guard') && !p.casting) {
@@ -4953,7 +4983,9 @@ const Main = {
     // focus (R on most fighters)
     p.focus = !!(k.r && k.r.focus && Input.is('r') && !p.guard.on && !p.casting);
     // domain / ultimate
-    if (Input.hit('domain') && !G.clash) Domains.press(p);
+    // domain pressed mid-cast is buffered until the cast ends (v1.3 B5); presses otherwise behave as before
+    if (Input.hit('domain') && !G.clash) { if (p.casting && !p.domain && !Domains.enemyDomainAt(p)) p.dbuf = 0.35; else { p.dbuf = 0; Domains.press(p); } }
+    else if (p.dbuf > 0) { p.dbuf -= dt; if (G.clash) p.dbuf = 0; else if (!p.casting) { p.dbuf = 0; Domains.press(p); } }
     // interact
     if (Input.hit('interact')) interact(p);
     if (p.guard.on || p.focus) return;

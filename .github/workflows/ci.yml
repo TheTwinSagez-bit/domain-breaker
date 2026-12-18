@@ -32,6 +32,7 @@ jobs:
       - run: node tests/ui.js
       - run: node tests/touch.js
       - run: node tests/qa.js
+      - run: node tests/fixes.js
       - run: node tests/soak.js 3
       - run: node tests/input.js
       - run: node tests/embed.js _site

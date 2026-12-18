@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased (v1.3.0 in development on `claude/stoic-pascal-zxjfw1`; not deployed)
+
+### Fixed
+- **B1** Dying in Endless Survival was recorded as a win. It now counts as a death (Deaths statistic) and not as a mastery win; the run still earns full XP and keeps its high-score entry; the results title uses a neutral gold style with "Play Again".
+- **B2** Touch players were shown keyboard keys. The Training objective, the domain-clash prompt, the sure-hit warning and the Training-panel domain test now name the on-screen buttons (`☰`, `DOMAIN`, `GRD`, "TAP") while touch controls are in use (`actLabel()` in `config.js`).
+- **B3** An unreadable save is now copied to `domainBreaker.save.v1.corrupt` (later ones get a timestamp suffix, the first copy is never overwritten) before a fresh profile starts, and a notice tells the player.
+- **B4** Pressing Esc within 300 ms of mouse capture released the mouse without pausing; the Esc keyup that follows now pauses.
+- **B5** Dash and dodge pressed during a dash/dodge (or ≤0.2 s before dodge is ready) and Domain pressed during a technique cast are buffered instead of dropped.
+- Notices had no width limit and could cover the Settings **Back** button during a run; they are now at most 420 px wide, and sit bottom-right while a pause/results menu is open.
+
+### Tests
+- New `tests/fixes.js` (19 checks) in run-all and both workflows. `tests/input.js` retries the headless Resume click (pre-existing ~10% flake in headless Chromium, logged when it happens).
+
 ## 1.2.0 — 2026-12-14 (production)
 **Released to production 2026-12-14 18:28 UTC**: PR #1, merge commit `0cbde4a`, *Deploy to GitHub Pages* run 49360165568 (all tests and deploy green). Tag `v1.2.0` → `0cbde4a` (to be created by the owner; see DEPLOYMENT.md). Known issues: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 

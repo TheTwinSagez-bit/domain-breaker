@@ -66,7 +66,7 @@ p { line-height: 1.45; } .small { font-size: 12px; color: #a898b8; } .gold { col
 .story { max-width: 720px; } .storytext { font-size: 16px; color: #e8e0f0; }
 .scores { border-collapse: collapse; font-size: 13px; margin: 4px 0; } .scores td, .scores th { padding: 2px 10px; border-bottom: 1px solid #2a1a3a; text-align: left; }
 .res { border-collapse: collapse; font-size: 14px; } .res td { padding: 3px 14px 3px 0; border-bottom: 1px solid #2a1a3a; } .res td:last-child { color: #ffd84a; }
-.results { max-width: 560px; text-align: left; } .results.win h2 { color: #4f8; } .results.lose h2 { color: #f44; }
+.results { max-width: 560px; text-align: left; } .results.win h2 { color: #4f8; } .results.lose h2 { color: #f44; } .results.scored h2 { color: #fc4; }
 .pause { max-width: 900px; }
 .upg { max-width: 760px; text-align: center; } .cards { justify-content: center; }
 .btn.card { width: 210px; min-height: 120px; display: flex; flex-direction: column; gap: 6px; text-align: left; font-weight: normal; } .btn.card b { color: #ffd84a; font-size: 16px; }
@@ -101,8 +101,9 @@ body.presplash .tmenu, body.presplash .tfoot, body.presplash .hostbar { visibili
 
 /* v1.2: in-game notices sit top-left, clear of the score, timer, minimap and boss bar */
 #ui.ingame ~ #toasts, #ui.dim ~ #toasts { right: auto; left: 12px; top: 13vh; max-width: min(300px, 26vw); }
+#ui.dim ~ #toasts { left: auto; right: 12px; top: auto; bottom: 12px; max-width: min(340px, 32vw); } /* pause/results menus: keep notices clear of the Back button (top-left) */
 #ui.ingame ~ #toasts .toast { font-size: 12px; padding: 6px 10px; }
-.toast.notice { pointer-events: auto; }
+.toast.notice { pointer-events: auto; max-width: min(420px, 90vw); }
 .notice .nrow { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
 .notice .btn.small { padding: 2px 8px; font-size: 11px; }
 .standalone { margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; }

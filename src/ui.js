@@ -37,6 +37,7 @@ const UI = {
       window.removeEventListener('keydown', go, true); sp.removeEventListener('pointerdown', go);
       Audio.init(); Audio.resume(); try { window.focus(); } catch (er) { } Music.play('menu');
       sp.classList.add('out'); document.body.classList.remove('presplash'); setTimeout(() => sp.remove(), 400);
+      if (Store.corrupt) this.notice('corrupt', 'Your saved progress could not be read, so a fresh profile was started. The unreadable data was kept in this browser (storage key "' + Store.corrupt + '") for recovery.', '#fb4', 15);
       if (!Store.ok) this.notice('storage', 'Saving is blocked on this page — progress lasts this session only. Use "Open full game ↗" to keep progress.', '#fb4', 12);
       if (e) { e.preventDefault(); e.stopPropagation(); }
     };
@@ -269,11 +270,11 @@ const UI = {
     Input.unlock(); this.root.className = 'menu dim'; this.stack = [];
     const p = Game.player;
     const row = (k, v) => el('tr', {}, el('td', {}, k), el('td', {}, String(v)));
-    this.show(() => el('div', { class: 'panel results ' + (r.win ? 'win' : 'lose') }, el('h2', {}, r.title), el('div', { class: 'small' }, r.sub || ''),
+    this.show(() => el('div', { class: 'panel results ' + (r.survival ? 'scored' : r.win ? 'win' : 'lose') }, el('h2', {}, r.title), el('div', { class: 'small' }, r.sub || ''),
       el('table', { class: 'res' }, row('Score', r.score), row('Time', fmtTime(r.time)), row('Kills', r.kills), row('Damage dealt', Math.round(r.dmg)), row('Max combo', r.maxCombo), row('Rift Flashes', r.rifts), row('Domains expanded', r.domains), row('Clashes won', r.clashes), row('Secrets', r.secrets), row('XP earned', '+' + r.xp)),
       el('div', { class: 'small' }, p.kit.name + ' mastery ' + Progress.mastery(p.kit.id) + '/5 · Account level ' + Progress.level()),
       r.final ? el('p', { class: 'storytext' }, 'The Sovereign falls, and with it the boundary heals. The city wakes to an ordinary morning, never knowing how close it came. Your name is spoken quietly among sorcerers now. Try a harder difficulty — or master another fighter.') : '',
-      el('div', { class: 'row' }, r.next ? this.btn('Next Chapter ▶', () => r.next(), 'big primary') : '', r.retry ? this.btn(r.win ? 'Play Again' : 'Retry', () => r.retry(), r.next ? '' : 'big primary') : '', this.btn('Main Menu', () => this.home()))));
+      el('div', { class: 'row' }, r.next ? this.btn('Next Chapter ▶', () => r.next(), 'big primary') : '', r.retry ? this.btn(r.win || r.survival ? 'Play Again' : 'Retry', () => r.retry(), r.next ? '' : 'big primary') : '', this.btn('Main Menu', () => this.home()))));
   },
   // ------------------------------------------------------------------ training panel
   trainingPanel() {
@@ -291,7 +292,7 @@ const UI = {
       el('h3', {}, 'Spawn curses'), el('div', { class: 'row' }, ...['lurker', 'skitter', 'spitter', 'shellback', 'brood', 'brute', 'hexer', 'dummy'].map(k => this.btn(ENEMIES[k].name, () => spawnC(k), 'small'))),
       el('h3', {}, 'Spawn a boss'), el('div', { class: 'row' }, ...BOSS_LIST.map(k => this.btn(ENEMIES[k].name, () => { const s = spot(); const b = spawnBoss(k, s.x, s.y); b.dormant = false; b.ai.alert = true; G.bossBar = b; close(); }, 'small'))),
       el('h3', {}, 'Sparring sorcerer'), el('div', { class: 'row' }, opp, this.btn('Spawn sparring partner', () => { const s = spot(); spawnRogue(opp.value, s.x, s.y, { hpMul: 1, alert: true, skill: 0.6 }); close(); }, 'small'),
-        this.btn('Enemy domain test (clash)', () => { const s = spot(); const r = spawnRogue(opp.value, s.x, s.y, { hpMul: 2, alert: true, skill: 0.7 }); r.en = r.maxEn; r.adren = 100; r.cd = {}; after(0.6, () => { if (!r.dead && Domains.ready(r)) Domains.expand(r); }); G.msg('Enemy expands their domain — press ' + keyName(Settings.s.keys.domain[0]) + ' to clash or veil!', '#f8f', 3); close(); }, 'small')),
+        this.btn('Enemy domain test (clash)', () => { const s = spot(); const r = spawnRogue(opp.value, s.x, s.y, { hpMul: 2, alert: true, skill: 0.7 }); r.en = r.maxEn; r.adren = 100; r.cd = {}; after(0.6, () => { if (!r.dead && Domains.ready(r)) Domains.expand(r); }); G.msg('Enemy expands their domain — ' + (Touch.active() ? 'tap ' : 'press ') + actLabel('domain') + ' to clash or veil!', '#f8f', 3); close(); }, 'small')),
       el('h3', {}, 'Utility'), el('div', { class: 'row' },
         this.btn('Clear enemies', () => { for (const a of G.actors) if (a.team === 1 && !a.dead) { a.dead = true; a.removeMe = true; } for (const D of G.domains) if (D.caster !== p) Domains.collapse(D, 'caster'); G.bossBar = null; TrainingMode().spawnDummies(); }, 'small'),
         this.btn('Refill & reset cooldowns', () => { p.hp = p.maxHp; p.en = p.maxEn; p.cd = {}; p.adren = 100; p.burnout = 0; p.st = {}; }, 'small'),

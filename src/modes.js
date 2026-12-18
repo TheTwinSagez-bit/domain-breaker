@@ -91,11 +91,13 @@ const Modes = {
     const G = Game; if (G.over) return; G.over = true; G.active = false;
     Input.unlock(); Music.override = null;
     const p = G.player; const before = Progress.snapshot();
-    const xp = Math.round((G.run.xp + (result.bonusXp || 0)) * (result.win ? 1 : 0.6));
-    Progress.addXP(p.kit.id, xp); Progress.stat('playtime', G.run.time); if (!result.win) Progress.stat('deaths', 1);
-    if (result.win) Progress.charStat(p.kit.id, 'wins', 1);
+    // Survival is a scored run that always ends in death: full XP, but it is a death, not a win (v1.3 B1).
+    const scored = !!result.survival;
+    const xp = Math.round((G.run.xp + (result.bonusXp || 0)) * (result.win || scored ? 1 : 0.6));
+    Progress.addXP(p.kit.id, xp); Progress.stat('playtime', G.run.time); if (!result.win || scored) Progress.stat('deaths', 1);
+    if (result.win && !scored) Progress.charStat(p.kit.id, 'wins', 1);
     Progress.save(); Progress.announce(before); Progress.save();
-    setTimeout(() => UI.results(Object.assign({ xp, kills: G.run.kills, time: G.run.time, score: G.score, rifts: G.run.rifts, domains: G.run.domains, clashes: G.run.clashesWon, secrets: G.run.secrets, maxCombo: G.run.maxCombo, dmg: G.run.dmgDealt }, result)), result.win ? 900 : 1400);
+    setTimeout(() => UI.results(Object.assign({ xp, kills: G.run.kills, time: G.run.time, score: G.score, rifts: G.run.rifts, domains: G.run.domains, clashes: G.run.clashesWon, secrets: G.run.secrets, maxCombo: G.run.maxCombo, dmg: G.run.dmgDealt }, result)), result.win || scored ? 900 : 1400);
   },
 };
 // ---------------------------------------------------------------- campaign
@@ -178,7 +180,7 @@ function SurvivalMode() {
       this.state = 'pre'; this.t = 3; Game.msg('Upgrade: ' + u.name, '#ffd84a');
     },
     onKill() { },
-    onPlayerDeath() { const p = Game.player; const pos = Progress.recordScore('survival', { score: Game.score, wave: this.wave, char: p.kit.id, date: Date.now() }); Modes.end({ win: true, survival: true, title: 'OVERWHELMED', sub: 'You survived to wave ' + this.wave + (pos === 0 ? ' — NEW HIGH SCORE!' : ''), bonusXp: this.wave * 25, retry: () => UI.startSurvival(p.kit.id) }); },
+    onPlayerDeath() { const p = Game.player; const pos = Progress.recordScore('survival', { score: Game.score, wave: this.wave, char: p.kit.id, date: Date.now() }); Modes.end({ win: false, survival: true, title: 'OVERWHELMED', sub: 'You survived to wave ' + this.wave + (pos === 0 ? ' — NEW HIGH SCORE!' : ''), bonusXp: this.wave * 25, retry: () => UI.startSurvival(p.kit.id) }); },
   };
 }
 // ---------------------------------------------------------------- boss rush
@@ -217,7 +219,7 @@ function TrainingMode() {
     music() { return 'menu'; },
     setup() {
       const G = Game; G.training = { on: true, infEnergy: false, noCd: false, god: false };
-      this.spawnDummies(); G.objective = 'Training — press [' + keyName(Settings.s.keys.panel[0]) + '] for options';
+      this.spawnDummies(); G.objective = () => 'Training — ' + (Touch.active() ? 'tap [' : 'press [') + actLabel('panel') + '] for options';
       G.banner = { text: 'TRAINING GROUND', sub: 'Test every technique, transformation and domain', col: '#9cf', t: 2.5 };
     },
     spawnDummies() { const G = Game, m = G.map; const pts = [[m.w / 2 - 3, 6], [m.w / 2, 5], [m.w / 2 + 3, 6]]; pts.forEach(([x, y], i) => { const d = addActor(makeCurse('dummy', x + 0.5, y + 0.5, 1)); if (i === 2) d.data.atkDummy = true; }); },

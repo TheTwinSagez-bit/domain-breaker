@@ -13,6 +13,7 @@ node tests/combat.js
 node tests/ui.js
 node tests/touch.js
 node tests/qa.js
+node tests/fixes.js
 node tests/soak.js 3
 node tests/input.js
 node tests/embed.js _site

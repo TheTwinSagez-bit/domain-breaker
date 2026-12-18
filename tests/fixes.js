@@ -1,0 +1,96 @@
+// v1.3 regression tests for the bugs listed in KNOWN_ISSUES.md (B1–B5) and later fixes.
+// node tests/fixes.js
+const { chromium } = require('playwright'); const path = require('path');
+const url = 'file://' + path.resolve(process.argv[2] || path.join(__dirname, '..', 'index.html'));
+const ready = pg => pg.waitForFunction(() => typeof Main !== 'undefined' && Main.ready, null, { timeout: 60000 });
+const results = []; const check = (name, ok, info) => { results.push({ name, ok: !!ok }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); };
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 720 } }); const pg = await ctx.newPage();
+  const errors = []; pg.on('pageerror', e => errors.push(String(e)));
+  await pg.goto(url); await ready(pg);
+  await pg.evaluate(() => { Progress.reset(); Settings.init(null); UI.saveSettings(); });
+  await pg.click('#splash').catch(() => { });
+
+  // ---- B1: dying in Survival is a death, not a win; full XP kept; neutral results style ----
+  await pg.evaluate(() => { Main.loop = () => { }; Modes.start(SurvivalMode(), 'jojo', {}); Game.uiOpen = false; });
+  const before = await pg.evaluate(() => ({ deaths: Progress.d.stats.deaths, wins: (Progress.d.mastery.jojo || {}).wins || 0 }));
+  await pg.evaluate(() => { Game.run.xp = 100; Game.mode.wave = 4; Game.player.dead = true; Game.mode.onPlayerDeath(); });
+  await pg.waitForSelector('.panel.results', { timeout: 5000 });
+  const after = await pg.evaluate(() => ({ deaths: Progress.d.stats.deaths, wins: (Progress.d.mastery.jojo || {}).wins || 0, cls: document.querySelector('.panel.results').className, btn: [...document.querySelectorAll('.panel.results button')].map(x => x.textContent), xp: [...document.querySelectorAll('.panel.results td')].map(x => x.textContent) }));
+  check('B1 Survival death adds a death', after.deaths === before.deaths + 1, { before, after: after.deaths });
+  check('B1 Survival death is not a mastery win', after.wins === before.wins, after.wins);
+  check('B1 results use the neutral "scored" style and offer Play Again', /scored/.test(after.cls) && !/\bwin\b|\blose\b/.test(after.cls) && after.btn.includes('Play Again'), after);
+  const xpRow = after.xp[after.xp.indexOf('XP earned') + 1];
+  check('B1 Survival keeps full XP (100 run + 4×25 bonus)', xpRow === '+200', xpRow);
+
+  // ---- B2: touch players see button names, not keyboard keys ----
+  const lbl = await pg.evaluate(() => {
+    const o = { kb: { domain: actLabel('domain'), panel: actLabel('panel') } };
+    Settings.s.touchUi = 'on';
+    o.touch = { domain: actLabel('domain'), panel: actLabel('panel'), guard: actLabel('guard') };
+    Modes.start(TrainingMode(), 'jojo', {}); Game.uiOpen = false; o.objTouch = typeof Game.objective === 'function' ? Game.objective() : Game.objective;
+    Settings.s.touchUi = 'off'; o.objKb = typeof Game.objective === 'function' ? Game.objective() : Game.objective;
+    Game.active = false; return o;
+  });
+  check('B2 keyboard labels unchanged', lbl.kb.domain === 'F' && lbl.kb.panel === 'TAB', lbl.kb);
+  check('B2 touch labels name the on-screen buttons', lbl.touch.domain === 'DOMAIN' && lbl.touch.panel === '☰' && lbl.touch.guard === 'GRD', lbl.touch);
+  check('B2 Training objective follows the input method', /tap \[☰\]/.test(lbl.objTouch) && /press \[TAB\]/.test(lbl.objKb), lbl);
+
+  // ---- B4: Esc released right after a capture "glitch" still pauses; a stray Esc keyup otherwise doesn't ----
+  const b4 = await pg.evaluate(() => {
+    Modes.start(TrainingMode(), 'jojo', {}); Game.uiOpen = false; Game.paused = false; Input.locked = false;
+    const up = () => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Escape', key: 'Escape' }));
+    Input.graceLossAt = -1e9; up(); const stray = Game.paused;
+    Input.graceLossAt = performance.now(); up(); const afterGrace = Game.paused;
+    Game.active = false; return { stray, afterGrace };
+  });
+  check('B4 Esc keyup after a grace-period capture loss pauses', b4.afterGrace === true, b4);
+  check('B4 a stray Esc keyup does not pause', b4.stray === false, b4);
+
+  // ---- B5: dash / dodge / domain pressed a moment too early are buffered, not dropped ----
+  const b5 = await pg.evaluate(() => {
+    Modes.start(TrainingMode(), 'jojo', {}); const G = Game; G.uiOpen = false; G.paused = false; const p = G.player;
+    for (const a of G.actors) if (a !== p && a.kind !== 'prop') { a.dead = true; a.removeMe = true; }
+    const step = n => { for (let i = 0; i < n; i++) { G.paused = false; Main.update(1 / 60); Input.endFrame(); } };
+    const o = {};
+    // dash pressed during a dodge fires when the dodge ends
+    step(5); p.cd.dodge = 0; p.dashCharges = p.dashMax; Input.vpressed.add('dodge'); step(1); o.dodging = p.dodgeT > 0;
+    step(6); const ch = p.dashCharges; Input.vpressed.add('dash'); step(1); o.notYet = p.dashCharges === ch;
+    step(20); o.dashFired = p.dashCharges === ch - 1;
+    // dodge pressed just before its cooldown ends fires when ready
+    step(60); p.cd.dodge = 0.1; Input.vpressed.add('dodge'); step(1); o.dodgeWait = !(p.dodgeT > 0);
+    step(10); o.dodgeFired = p.cd.dodge > 0.5;
+    // a stale press is not replayed long afterwards
+    step(60); p.cd.dodge = 0.6; Input.vpressed.add('dodge'); step(60); o.staleIgnored = !(p.dodgeT > 0) && !(p.cd.dodge > 0.3);
+    // domain pressed during a cast expands once the cast ends
+    step(30); G.training.infEnergy = true; p.cd.f = 0; p.casting = { t: 0.15, acc: 0 }; Input.vpressed.add('domain'); step(1); o.domainWait = !p.domain;
+    step(20); o.domainFired = !!p.domain || !!G.domainCasting;
+    G.active = false; return o;
+  });
+  check('B5 dash pressed mid-dodge is buffered', b5.dodging && b5.notYet && b5.dashFired, b5);
+  check('B5 dodge pressed just before ready is buffered', b5.dodgeWait && b5.dodgeFired, b5);
+  check('B5 stale presses are not replayed', b5.staleIgnored, b5);
+  check('B5 domain pressed mid-cast expands after the cast', b5.domainWait && b5.domainFired, b5);
+
+  // ---- B3: a corrupt save is kept for recovery and the player is told ----
+  await pg.evaluate(() => { localStorage.setItem(Store.key, '{"xp": 12, broken'); localStorage.removeItem(Store.key + '.corrupt'); });
+  await pg.reload(); await ready(pg);
+  const b3 = await pg.evaluate(() => ({ corrupt: Store.corrupt, kept: localStorage.getItem(Store.key + '.corrupt'), xp: Progress.d.xp, ok: Store.ok }));
+  check('B3 corrupt save copied to a backup key', b3.corrupt === 'domainBreaker.save.v1.corrupt' && b3.kept === '{"xp": 12, broken', b3);
+  check('B3 game starts with a fresh, writable profile', b3.xp === 0 && b3.ok, b3);
+  await pg.click('#splash').catch(() => { });
+  const note = await pg.waitForSelector('.notice[data-id="corrupt"]', { timeout: 3000 }).then(() => true, () => false);
+  check('B3 player is told the save was unreadable', note);
+  await pg.evaluate(() => Progress.save());
+  check('B3 backup survives the next save', (await pg.evaluate(() => localStorage.getItem(Store.key + '.corrupt'))) === '{"xp": 12, broken');
+  await pg.evaluate(() => localStorage.setItem(Store.key, '{"xp": 1 also broken'));
+  await pg.reload(); await ready(pg);
+  const b3b = await pg.evaluate(() => ({ corrupt: Store.corrupt, first: localStorage.getItem(Store.key + '.corrupt') }));
+  check('B3 a second corruption does not overwrite the first backup', /\.corrupt\.\d+$/.test(b3b.corrupt) && b3b.first === '{"xp": 12, broken', b3b);
+  await pg.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.includes('.corrupt')) localStorage.removeItem(k); });
+
+  check('no page errors', errors.length === 0, errors);
+  await b.close();
+  const bad = results.filter(r => !r.ok);
+  console.log(bad.length ? bad.length + ' FAILED' : 'ALL ' + results.length + ' FIXES CHECKS PASSED'); process.exit(bad.length ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

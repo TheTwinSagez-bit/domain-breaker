@@ -102,7 +102,7 @@ const Domains = {
     D1.clash = C; D2.clash = C; Game.clash = C;
     Game.banner = { text: 'DOMAIN CLASH', sub: D1.def.name + '  vs  ' + D2.def.name, col: '#fff', t: 2, clash: true };
     Audio.play('clash', 1, 1); addShake(1); Game.flash = 0.4; Game.flashCol = '#fff';
-    if (D1.caster === Game.player || D2.caster === Game.player) Game.msg('MASH [' + keyName(Settings.s.keys.domain[0]) + '] TO OVERWHELM!', '#fff', 3);
+    if (D1.caster === Game.player || D2.caster === Game.player) Game.msg((Touch.active() ? 'TAP [' : 'MASH [') + actLabel('domain') + '] TO OVERWHELM!', '#fff', 3);
   },
   updateClash(C, dt) {
     C.t += dt; const G = Game;
