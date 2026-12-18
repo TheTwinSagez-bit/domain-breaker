@@ -54,7 +54,7 @@ const Settings = {
     return k;
   },
   applyPreset(p) {
-    Object.assign(this.s, PRESETS[p]); this.s.preset = p;
+    if (!PRESETS[p]) return; Object.assign(this.s, PRESETS[p]); this.s.preset = p;
   },
   get(k) { return this.s[k]; },
 };

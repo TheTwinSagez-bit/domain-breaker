@@ -143,6 +143,11 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
     const pr = spawnProj({ x: cx - D.r - 1, y: cy, vx: 8, vy: 0, dmg: 25, life: 3, owner: p }); const keys0 = Object.keys(pr).length;
     for (let i = 0; i < 40 && Game.projs.includes(pr); i++) updateProjectiles(1 / 60);
     return { removed: !Game.projs.includes(pr), hpDrop: hp0 - D.barrierHp, stoppedAt: +(cx - pr.x).toFixed(2), r: D.r, addedKeys: Object.keys(pr).length - keys0 }; });
+  // first-visit preset guess (regression since v1.2.0: only 'low' could be returned; other machines got undefined)
+  const gp = await pg.evaluate(() => { const set = (c, m) => { Object.defineProperty(navigator, 'hardwareConcurrency', { value: c, configurable: true }); Object.defineProperty(navigator, 'deviceMemory', { value: m, configurable: true }); return Main.guessPreset(); };
+    const coarse = Touch.coarse(); const o = { big: set(8, 8), mid: set(4, 4), small: set(2, 8), coarse };
+    delete navigator.hardwareConcurrency; delete navigator.deviceMemory; const keep = Settings.s.preset; Settings.applyPreset(undefined); o.unknownKept = Settings.s.preset === keep; return o; });
+  check('preset guess returns high / medium / low by hardware, and an unknown preset name changes nothing', gp.small === 'low' && (gp.coarse || (gp.big === 'high' && gp.mid === 'medium')) && gp.unknownKept, gp);
   check('a domain barrier stops projectiles from outside and loses their damage (no properties added to the projectile)', bp.skipped || (bp.removed && bp.hpDrop === 25 && Math.abs(bp.stoppedAt - bp.r) < 0.3 && bp.addedKeys === 0), bp);
 
   check('no page errors', errors.length === 0, errors);

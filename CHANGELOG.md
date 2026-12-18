@@ -7,6 +7,8 @@
 - **Accessibility** section in Settings: **Screen flashes** (0–100%; full-screen flashes from domains, clashes, parries, hits), **HUD text size** (80–150%; messages, objective, banner subtitles, damage-source readout), **Hazard floor patterns** (lava stripes, toxic dots, live-rail bars, thorn cross-hatch, so hazards don't rely on colour alone), and a **Reduce flashing & motion** button (flashes 20%, damage effects 30%, shake/head bob/hit-stop off). All persist and are sanitised on load. No measurable render cost with patterns off (`tests/abbench.js`).
 
 ### Fixed
+- **B6:** the first-visit graphics preset guess only ever returned Low (the High / Medium branches had been commented out by mistake in v1.2.0), so other machines started on Medium values with no preset selected. `Settings.applyPreset` now ignores unknown names. Test in `tests/fixes.js`.
+- The Training hint in the corner showed the keyboard key while using a controller; it now shows the controller button.
 - Closed-domain barriers recorded which side each projectile started on as a new property named after the domain (`d17`, `d18`, …) on the projectile itself, so every domain gave projectiles a new hidden class; this is now kept in a per-domain `WeakMap`. Regression test: a barrier stops a projectile from outside and takes its damage.
 - Closed-domain barrier walls drew as flat colour on the development branch (a refactor left the texture column unset); regression test added. Never in production.
 - **B1** Dying in Endless Survival was recorded as a win. It now counts as a death (Deaths statistic) and not as a mastery win; the run still earns full XP and keeps its high-score entry; the results title uses a neutral gold style with "Play Again".

@@ -32,7 +32,8 @@ const Main = {
   },
   guessPreset() {
     const cores = navigator.hardwareConcurrency || 4; const mem = navigator.deviceMemory || 4;
-    if (/CrOS/.test(navigator.userAgent) || cores <= 2 || mem <= 2 || Touch.coarse()) return 'low'; // Chromebooks, phones and tablets if (cores >= 8 && mem >= 8) return 'high'; return 'medium';
+    if (/CrOS/.test(navigator.userAgent) || cores <= 2 || mem <= 2 || Touch.coarse()) return 'low'; // Chromebooks, phones and tablets
+    if (cores >= 8 && mem >= 8) return 'high'; return 'medium';
   },
   loop(now) {
     requestAnimationFrame(t => this.loop(t));

@@ -131,7 +131,7 @@ const HUD = {
       this.text('res ' + Render.W + 'x' + Render.H + '  actors ' + G.actors.length + '  proj ' + G.projs.length + '  parts ' + G.parts.length + '  spr ' + Render.stats.sprites, 12, 36, '#aaa', 11);
       this.text('domains ' + G.domains.length + '  zones ' + G.zones.length + '  preset ' + Settings.s.preset + '  res ' + Render.W + 'x' + Render.H + (Settings.s.autoRes ? ' (auto ' + Math.round(Main.resScale * 100) + '%)' : '') + '  v' + VERSION + ' ' + BUILD.commit, 12, 50, '#aaa', 11);
     }
-    if (G.training.on && !Touch.shown) this.text('TRAINING — [' + keyName(Settings.s.keys.panel[0]) + '] options', 12, Settings.s.showFps ? 66 : 20, '#9cf', 12);
+    if (G.training.on && !Touch.shown) this.text('TRAINING — [' + actLabel('panel') + '] options', 12, Settings.s.showFps ? 66 : 20, '#9cf', 12);
   },
   minimap(x, y, size) {
     const c = this.ctx, m = Game.map, p = Game.player; const R = 12; const cs = size / (R * 2);
