@@ -7,7 +7,12 @@ const MIN = +process.argv[2] || 10, PRESET = process.argv[3] || 'low';
   const b = await chromium.launch({ args: ['--js-flags=--expose-gc', '--enable-precise-memory-info'] }); const pg = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = []; pg.on('pageerror', e => errors.push(String(e)));
   await pg.goto('file://' + path.join(__dirname, '..', 'index.html')); await pg.waitForFunction(() => typeof Main !== 'undefined' && Main.ready, null, { timeout: 60000 });
-  await pg.evaluate(p => { Main.loop = () => { }; Settings.applyPreset(p); Settings.s.autoRes = false; Modes.start(SurvivalMode(), 'jojo', {}); Game.uiOpen = false; Render.resize(); window.__rows = []; }, PRESET);
+  await pg.evaluate(p => { Main.loop = () => { }; Settings.applyPreset(p); Settings.s.autoRes = false; Modes.start(SurvivalMode(), 'jojo', {}); Game.uiOpen = false; Render.resize(); window.__rows = [];
+    // shape guard (v1.3 performance): objects must not gain properties mid-run (that deoptimises the hot loops)
+    window.__shape = { added: {}, seen: new WeakMap(), base: { Game: new Set(Object.keys(Game)), Render: new Set(Object.keys(Render)) } };
+    window.__noteShapes = () => { const S = window.__shape; for (const a of Game.actors) { const k = S.seen.get(a); if (!k) { S.seen.set(a, new Set(Object.keys(a))); continue; } for (const f of Object.keys(a)) if (!k.has(f)) { k.add(f); S.added[a.kind + '.' + f] = 1; } }
+      for (const [n, o] of [['Game', Game], ['Render', Render]]) for (const f of Object.keys(o)) if (!S.base[n].has(f)) { S.base[n].add(f); S.added[n + '.' + f] = 1; } };
+  }, PRESET);
   for (let m = 0; m < MIN; m++) {
     const row = await pg.evaluate(minute => {
       const G = Game, p = G.player; let ms = 0, worst = 0;
@@ -25,7 +30,7 @@ const MIN = +process.argv[2] || 10, PRESET = process.argv[3] || 'low';
           Input.down.delete('Mouse0'); if (i % 20 === 0) window.__hunt = huntDir(p); if (window.__hunt !== null) { p.a = window.__hunt; Input.down.add('KeyW'); } else Input.down.delete('KeyW');
         }
         const t0 = performance.now(); Main.update(1 / 60); Render.frame(p, 1 / 60); HUD.draw(1 / 60); const d = performance.now() - t0; ms += d; if (d > worst) worst = d;
-        Input.endFrame(); if (G.over) break;
+        Input.endFrame(); if (i % 30 === 0) window.__noteShapes(); if (G.over) break;
       }
       if (window.gc) window.gc();
       const heap = performance.memory ? +(performance.memory.usedJSHeapSize / 1048576).toFixed(1) : null;
@@ -38,8 +43,9 @@ const MIN = +process.argv[2] || 10, PRESET = process.argv[3] || 'low';
   const first = rows[Math.min(1, rows.length - 1)], last = rows[rows.length - 1];
   const heapGrowth = first.heapMB ? (last.heapMB - first.heapMB) / first.heapMB : 0;
   const bounded = rows.every(r => r.msgs <= 5 && r.hurtDirs <= 6 && r.hurtLog <= 3 && r.parts < 4000 && r.floats < 500 && r.timers < 500 && r.actors < 400);
+  const shapes = await pg.evaluate(() => Object.keys(window.__shape.added));
   const usedDomains = last.domainsUsed > 0 || rows.length < 2; // the autopilot expands its domain about once a minute: domain rendering is part of the soak
-  const ok = !errors.length && !last.errors && heapGrowth < 0.35 && bounded && usedDomains && last.msPerFrame < Math.max(4, first.msPerFrame * 3);
-  console.log({ minutes: rows.length, heapFirstMB: first.heapMB, heapLastMB: last.heapMB, heapGrowth: +(heapGrowth * 100).toFixed(1) + '%', msFirst: first.msPerFrame, msLast: last.msPerFrame, bounded, domainsUsed: last.domainsUsed, pageErrors: errors.slice(0, 3), ok });
+  const ok = !errors.length && !last.errors && heapGrowth < 0.35 && bounded && usedDomains && !shapes.length && last.msPerFrame < Math.max(4, first.msPerFrame * 3);
+  console.log({ minutes: rows.length, heapFirstMB: first.heapMB, heapLastMB: last.heapMB, heapGrowth: +(heapGrowth * 100).toFixed(1) + '%', msFirst: first.msPerFrame, msLast: last.msPerFrame, bounded, domainsUsed: last.domainsUsed, propertiesAddedMidRun: shapes, pageErrors: errors.slice(0, 3), ok });
   await b.close(); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

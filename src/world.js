@@ -56,7 +56,7 @@ function baseActor(o) {
     // declared up front (not added mid-fight) so every actor keeps one hidden class: adding these later made V8 deoptimise the
     // renderer and update loop on the first domain/dash/knockback, a 15-30 ms hitch (v1.3 performance)
     domain: null, kbSrc: null, flashT: 0, shellT: 0, dashSpd: 0, dashDir: 0, dodgeDir: 0, dashHit: null, dashHits: null, lastTech: null, freshClick: false,
-    ibuf: null, mbuf: null, dbuf: 0, _sx: 0, _sy: 0, _sd: 0, _vis: false,
+    ibuf: null, mbuf: null, dbuf: 0, _sx: 0, _sy: 0, _sd: 0, _vis: false, hzAcc: 0,
   }, o);
 }
 function makeSorcerer(ch, x, y, team, ctrl, opt = {}) {

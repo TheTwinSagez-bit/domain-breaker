@@ -90,6 +90,25 @@ Test on at least **one Android phone (Chrome)**, **one iPhone (Safari)** and **o
 ## 8. Browsers (P2)
 - [ ] Chrome (Windows/macOS/ChromeOS), Edge, **Firefox**, **Safari (macOS)**: boot, play a chapter, Settings, pause, fullscreen.
 
+## 9. v1.3.0 additions (development branch; test once a v1.3.0 build is deployed or on a preview of `index.html` from the branch)
+**Controller (P1 for v1.3.0)** — an Xbox and a PlayStation controller, Chrome and Firefox; also Safari if available.
+- [ ] Pressing any button shows "Controller connected"; the title menu gets a yellow focus ring; D-pad / left stick move it sensibly in both columns; **A** selects, **B** goes back.
+- [ ] In a run: left stick moves (gentle push = slow walk, no drift when released), right stick turns at a comfortable speed (Settings → Controller look speed changes it).
+- [ ] RT attack, LT secondary, RB / X / R3 specials, **Y** domain (mash Y in a clash), LB guard (hold), A dash, B dodge, L3 / D-pad ↓ interact (door, key, secret).
+- [ ] MENU pauses and resumes; VIEW opens / closes Training options; on-screen prompts show controller button names (e.g. "TAP [Y]" is not shown; "MASH [Y]" is).
+- [ ] Settings → Controller: rebind Dash to Y, play, then Reset controller buttons. Pause cannot be rebound away.
+- [ ] Unplugging the controller mid-run pauses; touching the keyboard or mouse hands control back immediately.
+**Accessibility (P2)**
+- [ ] Settings → Accessibility → **Reduce flashing & motion**: domain expansions, clashes and big hits no longer flash the whole screen harshly; no shake or head bob.
+- [ ] **HUD text size** 150%: messages, objective and damage readout are larger and still fit on screen.
+- [ ] **Hazard floor patterns** on: lava (stripes), toxic (dots), live rail (bars), thorns (cross-hatch) are distinguishable in greyscale (try a phone's greyscale mode or a colour-blindness simulator).
+**Fixed bugs to re-check (P2)**
+- [ ] Dying in Endless Survival: results title in gold, Records → Deaths goes up, the fighter's mastery wins don't.
+- [ ] Training: **Tab** opens and closes the options panel (it used to reopen instantly); Esc closes it without opening the pause menu.
+- [ ] Press Esc right after closing the Training panel or right after resuming: the pause menu's buttons are clickable straight away (the mouse is not stuck captured).
+- [ ] Esc, then Resume quickly: no "This page blocks mouse capture" warning; the next click captures the mouse again.
+- [ ] First domain expansion of a session: note any visible hitch on a Chromebook (Low preset) — the v1.3 performance work targets it.
+
 ---
 
 ### Sign-off
@@ -98,6 +117,7 @@ Test on at least **one Android phone (Chrome)**, **one iPhone (Safari)** and **o
 | 0–1 Release checks | | | | |
 | 2 Keyboard & mouse | | | | |
 | 3 Touch | | | | |
+| 9 v1.3.0 controller / accessibility / fixes | | | | |
 | 4 Google Sites | | | | |
 | 5 Modes & content | | | | |
 | 6 Performance | | | | |
