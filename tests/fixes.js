@@ -84,8 +84,17 @@ const results = []; const check = (name, ok, info) => { results.push({ name, ok:
   await pg.evaluate(() => { Game.active = false; Input.unlock(); });
 
   // ---- a refused re-capture after capture already worked is transient: no free-look switch, no "page blocks capture" warning ----
-  const ref = await pg.evaluate(() => { const o = { ever: Input.everLocked }; Input.lockRefused(); o.failed = Input.lockFailed; o.free = Input.freeLook; o.warn = !!document.querySelector('.notice[data-id="lockwarn"]'); return o; });
-  check('refused re-capture after a successful one stays in mouse-capture mode', ref.ever === true && !ref.failed && !ref.free && !ref.warn, ref);
+  // (set up explicitly: headless WebKit never grants capture at all)
+  const ref = await pg.evaluate(() => {
+    const reset = ever => { Input.everLocked = ever; Input.lockFailed = false; Input.freeLook = false; document.querySelectorAll('.notice[data-id="lockwarn"]').forEach(n => n.remove()); };
+    const state = () => ({ failed: Input.lockFailed, free: Input.freeLook, warn: !!document.querySelector('.notice[data-id="lockwarn"]') });
+    const save = { ever: Input.everLocked, failed: Input.lockFailed, free: Input.freeLook };
+    reset(true); Input.lockRefused(); const after = state(); reset(false); Input.lockRefused(); const never = state();
+    document.querySelectorAll('.notice[data-id="lockwarn"]').forEach(n => n.remove()); Input.everLocked = save.ever; Input.lockFailed = save.failed; Input.freeLook = save.free;
+    return { after, never };
+  });
+  check('refused re-capture after a successful one stays in mouse-capture mode', !ref.after.failed && !ref.after.free && !ref.after.warn, ref);
+  check('a page that never granted capture switches to free-look and warns', ref.never.failed && ref.never.free && ref.never.warn, ref);
 
   // ---- B3: a corrupt save is kept for recovery and the player is told ----
   await pg.evaluate(() => { localStorage.setItem(Store.key, '{"xp": 12, broken'); localStorage.removeItem(Store.key + '.corrupt'); });
