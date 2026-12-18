@@ -12,6 +12,8 @@
 | Release tags | `v1.1.0` → `8a46f0e`, `v1.2.0` → `0cbde4a`. **Must be created by the owner** (automated sessions may not create tags or releases); see below. |
 
 ### Creating the release tags (owner)
+**From v1.3.0 on this is automatic** (once the updated `deploy.yml` is on `main`): the deploy workflow's `tag-release` job creates `v<VERSION>` on the deployed merge commit when that push changed `VERSION` in `src/util.js`. Docs-only merges and manual re-runs create no tag, and an existing tag is never moved. If the job fails (e.g. a repository rule forbids tag pushes by Actions), the site is already deployed; create the tag by hand as below. `v1.1.0` and `v1.2.0` predate this and still need the owner:
+
 Either in GitHub: **Releases → Draft a new release → Choose a tag → type `v1.2.0` → "Create new tag on publish" → Target: `main`** (currently `0cbde4a`) → Publish. For `v1.1.0` the target must be commit `8a46f0e`: run the commands below, then draft the release from the existing tag. Or from any clone:
 ```bash
 git fetch origin

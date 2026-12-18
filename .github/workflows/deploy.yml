@@ -65,3 +65,30 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Creates the release tag (v + VERSION from src/util.js) on the deployed commit, but only when this push
+  # changed VERSION, i.e. a release merge. Docs-only merges and manual re-runs create nothing; existing tags are never moved.
+  tag-release:
+    needs: deploy
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Tag the release if VERSION changed
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          ver() { git show "$1:src/util.js" 2>/dev/null | sed -n "s/^const VERSION = '\([^']*\)'.*/\1/p"; }
+          NEW=$(ver "$GITHUB_SHA"); OLD=$(ver "$BEFORE" || true)
+          echo "VERSION before: ${OLD:-none}  after: $NEW"
+          if [ -z "$NEW" ] || [ "$NEW" = "$OLD" ]; then echo "VERSION unchanged: no tag."; exit 0; fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$NEW" >/dev/null; then echo "Tag v$NEW already exists: left as is."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$NEW" "$GITHUB_SHA" -m "Domain Breaker v$NEW"
+          git push origin "v$NEW"
+          echo "Created tag v$NEW on $GITHUB_SHA"

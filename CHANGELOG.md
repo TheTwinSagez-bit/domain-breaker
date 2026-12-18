@@ -18,6 +18,7 @@
 ### Tests
 - New `tests/a11y.js` (10 checks) in run-all, both workflows and the cross-browser job.
 - New cross-browser CI job: smoke, save, settings, combat, ui and fixes on **Firefox** and **WebKit** (`DB_BROWSER=firefox|webkit`, helper `tests/browser.js`).
+- Deploy workflow: new `tag-release` job creates the `v<VERSION>` tag on the deployed commit when a push to `main` changes `VERSION` (never on docs-only merges, never moves a tag).
 - GitHub Actions moved to `actions/checkout@v5` / `actions/setup-node@v5` (Node 24 runtime).
 - New `tests/fixes.js` (23 checks) in run-all and both workflows.
 
