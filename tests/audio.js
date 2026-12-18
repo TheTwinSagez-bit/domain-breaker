@@ -22,6 +22,7 @@ const musicLit = [...new Set([...src.matchAll(/Music\.(?:play\(|override = )'([A
   const mMissing = [...musicLit, ...known.themeMusic].filter(n => !known.music.includes(n));
   check('every music theme named by modes, maps and domains exists', !mMissing.length, { missing: mMissing });
 
+  console.log('… fighters');
   // every fighter's techniques and domain, played for real: collect the names requested at run time (covers computed names)
   const dyn = await pg.evaluate(() => {
     const asked = {}; const op = Audio.play; Audio.play = function (n) { asked[n] = 1; return op.apply(this, arguments); };
@@ -37,6 +38,7 @@ const musicLit = [...new Set([...src.matchAll(/Music\.(?:play\(|override = )'([A
   const dMissing = dyn.filter(n => !known.sfx.includes(n));
   check('sounds requested while all 30 fighters use every technique exist', dyn.length > 15 && !dMissing.length, { requested: dyn.length, missing: dMissing });
 
+  console.log('… offline render');
   // offline render of every effect and every music theme (one bar), straight into the effect bus with no compressor
   const r = await pg.evaluate(async () => {
     const sr = 22050, keep = { ctx: Audio.ctx, sfxBus: Audio.sfxBus, musBus: Audio.musBus, noiseBuf: Audio.noiseBuf, ok: Audio.ok };
@@ -56,7 +58,7 @@ const musicLit = [...new Set([...src.matchAll(/Music\.(?:play\(|override = )'([A
     }
     Object.assign(Audio, keep); Music.theme = null; return { sfx, music };
   });
-  const bad = Object.entries(r.sfx).filter(([, v]) => v.error || !v.finite || v.peak < 0.01);
+  const bad = Object.entries(r.sfx).filter(([, v]) => v.error || !v.finite || v.peak < 0.002); // footsteps are meant to be very quiet (~0.01 peak); silence is 0
   check('every sound effect renders audible, finite samples', !bad.length, { count: Object.keys(r.sfx).length, bad });
   const loud = Object.entries(r.sfx).filter(([, v]) => v.peak > 2.5);
   check('no single effect is far louder than the rest (peak ≤ 2.5 before the compressor)', !loud.length, loud);
@@ -65,6 +67,7 @@ const musicLit = [...new Set([...src.matchAll(/Music\.(?:play\(|override = )'([A
   const sorted = Object.entries(r.sfx).sort((a, z) => z[1].rmsDb - a[1].rmsDb);
   console.log('  loudest:', sorted.slice(0, 4).map(([n, v]) => n + ' ' + v.rmsDb + 'dB').join(', '), ' quietest:', sorted.slice(-4).map(([n, v]) => n + ' ' + v.rmsDb + 'dB').join(', '));
 
+  console.log('… mixer');
   // mixer: settings reach the bus gains; music is scaled under effects
   const mix = await pg.evaluate(() => { Audio.init(); if (!Audio.ok) return { ok: false };
     Settings.s.master = 0.5; Settings.s.sfx = 0.25; Settings.s.music = 1; Audio.applyVolume();
@@ -72,8 +75,10 @@ const musicLit = [...new Set([...src.matchAll(/Music\.(?:play\(|override = )'([A
     Settings.s.master = 0; Audio.applyVolume(); o.muted = Audio.master.gain.value; Settings.init(null); Audio.applyVolume(); return o; });
   check('volume settings reach the mixer (master, effects, music ×0.55, mute)', mix.ok && Math.abs(mix.master - 0.5) < 1e-6 && Math.abs(mix.sfx - 0.25) < 1e-6 && Math.abs(mix.music - 0.55) < 1e-3 && mix.muted === 0, mix);
 
+  console.log('… voice cap');
   // voice cap: a burst of 200 world sounds in one instant stays under the cap; a player/UI sound still gets through
-  const cap = await pg.evaluate(async () => { Audio.init(); try { await Audio.ctx.resume(); } catch (e) { }
+  const cap = await pg.evaluate(async () => { Audio.init(); // resume() never settles in some headless engines without a user gesture: don't wait on it forever
+    try { await Promise.race([Audio.ctx.resume(), new Promise(r => setTimeout(r, 1500))]); } catch (e) { }
     if (Audio.ctx.state !== 'running') return { skipped: Audio.ctx.state };
     Modes.start(TrainingMode(), 'jojo', {}); Game.uiOpen = false; const p = Game.player; Audio.ends.length = 0; Audio.dropped = 0;
     const names = ['hit', 'hurt', 'punch', 'heavy', 'swing', 'shoot', 'block', 'die', 'growl', 'shriek'];
