@@ -247,6 +247,14 @@ const Render = {
     } catch (e) { }
     G.domains = keep; G.shake = shake;
   },
+  /* per texture column: first opaque row in [0, tw), last opaque row in [tw, 2tw) (top > bot for an empty column) */
+  spanCache: new WeakMap(),
+  spans(tex) {
+    let s = this.spanCache.get(tex); if (s) return s;
+    const tw = tex.w, th = tex.h, td = tex.data; s = new Int16Array(tw * 2);
+    for (let x = 0; x < tw; x++) { let t = th, bo = -1; for (let y = 0; y < th; y++) if (td[y * tw + x] >>> 24) { if (y < t) t = y; bo = y; } s[x] = t; s[tw + x] = bo; }
+    this.spanCache.set(tex, s); return s;
+  },
   drawActor(a, fr, fg, fb, fogDist, light) {
     const S = SPR[a.sprite]; if (!S) return;
     let tex;
@@ -279,17 +287,23 @@ const Render = {
     const it = 1 - tint;
     const fx0 = Math.max(0, x0), fx1 = Math.min(W, x1), fy0 = Math.max(0, y0), fy1 = Math.min(H, y1);
     const txStep = tw / ((x1 - x0) || 1), tyStep = th / ((y1 - y0) || 1), ty0 = (fy0 - y0) * tyStep;
+    /* tint folded into per-channel scale + offset; each column only walks its opaque rows (spans cached per texture) */
+    const sr = b * it, kr = tr * tint * b + fr * ib, kg = tg * tint * b + fg * ib, kb = tb * tint * b + fb * ib;
+    const spans = this.spans(tex);
     for (let x = fx0; x < fx1; x++) {
       if (P.d >= zb[x]) continue;
       const tx = ((x - x0) * txStep) | 0; if (tx < 0 || tx >= tw) continue;
-      let tyf = ty0;
-      for (let y = fy0; y < fy1; y++, tyf += tyStep) {
+      const top = spans[tx], bot = spans[tw + tx]; if (top > bot) continue;
+      /* screen rows whose texel row lies in [top, bot], one spare row each side against rounding */
+      let ya = fy0, yz = fy1;
+      const yt = y0 + Math.ceil(top / tyStep) - 1; if (yt > ya) ya = yt;
+      const yb2 = y0 + Math.ceil((bot + 1) / tyStep) + 1; if (yb2 < yz) yz = yb2;
+      let tyf = (ya - y0) * tyStep;
+      for (let y = ya; y < yz; y++, tyf += tyStep) {
         const ty = tyf | 0; if (ty >= th) break;
         const c = td[ty * tw + tx]; if ((c >>> 24) === 0) continue;
         if (ghost && (x + y) & 1) continue;
-        let r = c & 255, g = (c >> 8) & 255, bl = (c >> 16) & 255;
-        if (tint) { r = r * it + tr * tint; g = g * it + tg * tint; bl = bl * it + tb * tint; }
-        buf[y * W + x] = ((255 << 24) | ((bl * b + fb * ib) << 16) | ((g * b + fg * ib) << 8) | (r * b + fr * ib)) >>> 0;
+        buf[y * W + x] = ((255 << 24) | (((c >> 16) & 255) * sr + kb) << 16 | (((c >> 8) & 255) * sr + kg) << 8 | ((c & 255) * sr + kr)) >>> 0;
       }
     }
     a._sx = P.x; a._sy = y0; a._sd = P.d; a._vis = fx1 > fx0 && P.d < zb[clamp(Math.round(P.x), 0, W - 1)] + 0.5;

@@ -35,6 +35,7 @@
 - **Sound voice cap:** at most 28 overlapping world sound effects (44 for menu / player sounds); crowded late Survival waves could stack 60+ at once (measured), which costs low-end devices audio-thread time and only adds mush. Distant positional sounds are dropped first.
 - Fewer JIT deoptimisations: actor objects, `Game` and `Render` now declare every property they ever get (17 actor fields such as `domain`, `kbSrc`, `dashDir`, `_vis`; `Game.gate/boss/dtStep`; the renderer's scratch tables). Adding them mid-fight changed object shapes and made V8 discard optimised code for the renderer and update loop, typically on the first domain expansion. Verified: no object gains properties during Survival, Duel or Campaign runs; deopt invalidations at the first expansion dropped from 42 to ~25. Frame-time effect is within the container's measurement noise; real-device check pending.
 - Domain barrier walls no longer rebuild a texture-cache key string for every screen column on every frame.
+- **Cheaper sprites in crowds:** each sprite column now skips its transparent rows (opaque spans cached per texture) and the tint/fog maths is folded out of the per-pixel loop. Render time with 40 curses in view (headless, median): Low 1.80 → 1.65 ms, Medium 4.6 → 3.1 ms, High 9.1 → 7.4 ms. A few edge pixels per frame may pick the neighbouring texel row (rounding), nothing visible.
 
 ### Tests
 - `tools/build.js` refuses source lines whose `//` comment contains code (catches the editing slip behind B6 and two branch-only regressions).
